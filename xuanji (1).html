@@ -1,0 +1,4842 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>玄机 NOCTURNE - 塔罗占卜</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg-deep: #050505;
+    --bg-card: #0a0a0a;
+    --bg-surface: #111111;
+    --silver: #c0c0c0;
+    --silver-light: #e8e8e8;
+    --silver-dark: #888888;
+    --accent: #d4af37;
+    --text-primary: #f0f0f0;
+    --text-secondary: #888888;
+    --border: #222222;
+    --glow: rgba(212, 175, 55, 0.3);
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  #bg-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .bg-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: radial-gradient(ellipse at 50% 50%, transparent 0%, rgba(5,5,5,0.8) 70%, rgba(5,5,5,0.95) 100%);
+    z-index: 1;
+    pointer-events: none;
+  }
+  .fog-layer {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0.15;
+    background: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    animation: fogMove 20s linear infinite;
+  }
+  @keyframes fogMove {
+    0% { transform: translateX(0) translateY(0); }
+    50% { transform: translateX(-10px) translateY(-5px); }
+    100% { transform: translateX(0) translateY(0); }
+  }
+  .app-container {
+    position: relative;
+    z-index: 10;
+    min-height: 100vh;
+    padding-bottom: 100px;
+  }
+  .page { display: none; min-height: 100vh; }
+  .page.active { display: block; }
+  .hero-section {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    position: relative;
+    padding: 20px;
+  }
+  .logo {
+    font-size: 14px;
+    letter-spacing: 8px;
+    color: var(--silver-dark);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .brand-name {
+    font-size: 42px;
+    font-weight: 300;
+    letter-spacing: 12px;
+    color: var(--silver-light);
+    margin-bottom: 12px;
+    text-shadow: 0 0 40px rgba(192,192,192,0.3);
+  }
+  .tagline {
+    font-size: 13px;
+    color: var(--silver-dark);
+    letter-spacing: 4px;
+    margin-bottom: 60px;
+  }
+  .emblem-container {
+    width: 200px;
+    height: 200px;
+    position: relative;
+    margin-bottom: 40px;
+  }
+  .emblem-outer {
+    width: 100%; height: 100%;
+    border: 1px solid rgba(192,192,192,0.2);
+    border-radius: 50%;
+    position: absolute;
+    animation: rotateSlow 20s linear infinite;
+  }
+  .emblem-outer::before {
+    content: '';
+    position: absolute;
+    top: -5px; left: 50%;
+    transform: translateX(-50%);
+    width: 10px; height: 10px;
+    background: var(--silver);
+    border-radius: 50%;
+    box-shadow: 0 0 20px var(--silver);
+  }
+  .emblem-inner {
+    width: 160px; height: 160px;
+    border: 1px solid rgba(212,175,55,0.3);
+    border-radius: 50%;
+    position: absolute;
+    top: 20px; left: 20px;
+    animation: rotateSlow 15s linear infinite reverse;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .emblem-cross {
+    width: 60px; height: 80px;
+    position: relative;
+  }
+  .emblem-cross::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 2px; height: 100%;
+    background: linear-gradient(to bottom, var(--silver-light), var(--silver-dark));
+  }
+  .emblem-cross::after {
+    content: '';
+    position: absolute;
+    top: 25px; left: 0;
+    width: 100%; height: 2px;
+    background: linear-gradient(to right, var(--silver-dark), var(--silver-light), var(--silver-dark));
+  }
+  .emblem-moon {
+    position: absolute;
+    bottom: 30px;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    box-shadow: inset -8px -2px 0 0 var(--silver-dark);
+    opacity: 0.6;
+  }
+  @keyframes rotateSlow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .cta-btn {
+    background: linear-gradient(135deg, rgba(192,192,192,0.1), rgba(212,175,55,0.1));
+    border: 1px solid rgba(192,192,192,0.3);
+    color: var(--silver-light);
+    padding: 16px 48px;
+    font-size: 14px;
+    letter-spacing: 4px;
+    border-radius: 30px;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    transition: all 0.4s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .cta-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    transition: left 0.6s;
+  }
+  .cta-btn:hover::before { left: 100%; }
+  .cta-btn:active { transform: scale(0.96); }
+  .cards-section {
+    padding: 40px 20px;
+  }
+  .section-title {
+    font-size: 11px;
+    letter-spacing: 6px;
+    color: var(--silver-dark);
+    text-align: center;
+    margin-bottom: 40px;
+    text-transform: uppercase;
+  }
+  .big-card {
+    width: 100%;
+    height: 70vh;
+    min-height: 500px;
+    border-radius: 20px;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    transition: transform 0.4s ease, box-shadow 0.4s ease;
+  }
+  .big-card:active { transform: scale(0.98); }
+  .big-card:hover { box-shadow: 0 0 60px rgba(212,175,55,0.1); }
+  .big-card-bg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    opacity: 0.4;
+  }
+  .big-card-bg.love { background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(40,20,20,0.6) 50%, rgba(0,0,0,0.9) 100%); }
+  .big-card-bg.wealth { background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(30,30,10,0.6) 50%, rgba(0,0,0,0.9) 100%); }
+  .big-card-bg.career { background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(20,20,40,0.6) 50%, rgba(0,0,0,0.9) 100%); }
+  .big-card-bg.daily { background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(20,30,30,0.6) 50%, rgba(0,0,0,0.9) 100%); }
+  .big-card-content {
+    position: absolute;
+    bottom: 0; left: 0;
+    width: 100%;
+    padding: 40px 30px;
+    background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 60%, transparent 100%);
+  }
+  .big-card-icon {
+    font-size: 32px;
+    margin-bottom: 12px;
+  }
+  .big-card-title {
+    font-size: 28px;
+    font-weight: 300;
+    letter-spacing: 6px;
+    margin-bottom: 12px;
+    color: var(--silver-light);
+  }
+  .big-card-desc {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    letter-spacing: 1px;
+  }
+  .big-card-tarot {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 120px; height: 200px;
+    border-radius: 8px;
+    border: 1px solid rgba(192,192,192,0.2);
+    background: linear-gradient(135deg, #1a1a1a, #0a0a0a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  }
+  .big-card-tarot::after {
+    content: '✦';
+    font-size: 40px;
+    color: rgba(192,192,192,0.15);
+  }
+  .silhouette {
+    position: absolute;
+    top: 20%; right: 10%;
+    width: 150px; height: 250px;
+    opacity: 0.3;
+    background: linear-gradient(to bottom, transparent 0%, rgba(192,192,192,0.1) 30%, rgba(192,192,192,0.3) 70%, transparent 100%);
+    clip-path: polygon(50% 0%, 80% 20%, 100% 60%, 80% 100%, 20% 100%, 0% 60%, 20% 20%);
+  }
+  .bottom-nav {
+    position: fixed;
+    bottom: 0; left: 0;
+    width: 100%;
+    height: 80px;
+    background: rgba(5,5,5,0.9);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    z-index: 1000;
+    padding: 0 10px;
+  }
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    color: var(--text-secondary);
+    transition: color 0.3s;
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .nav-item.active { color: var(--silver-light); }
+  .nav-item svg { width: 22px; height: 22px; }
+  .nav-center {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--silver-dark), var(--silver));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: -20px;
+    border: 3px solid var(--bg-deep);
+    box-shadow: 0 0 30px rgba(192,192,192,0.3);
+    cursor: pointer;
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+  .nav-center:active { transform: scale(0.9); }
+  .nav-center svg { width: 28px; height: 28px; color: var(--bg-deep); }
+  .ritual-page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    position: relative;
+  }
+  .ritual-bg {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 50%, rgba(20,20,20,0.8) 0%, rgba(5,5,5,0.95) 100%);
+    z-index: -1;
+  }
+  .ritual-text {
+    font-size: 18px;
+    letter-spacing: 4px;
+    color: var(--silver-light);
+    text-align: center;
+    line-height: 2;
+    margin-bottom: 60px;
+    opacity: 0;
+    animation: fadeInUp 2s ease forwards;
+  }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .ritual-table {
+    width: 100%;
+    max-width: 400px;
+    height: 250px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(40,30,20,0.6) 0%, rgba(20,15,10,0.8) 70%, transparent 100%);
+    border: 1px solid rgba(139,90,43,0.3);
+    position: relative;
+    margin-bottom: 40px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), inset 0 0 40px rgba(139,90,43,0.1);
+  }
+  .candle {
+    position: absolute;
+    width: 8px; height: 30px;
+    background: linear-gradient(to top, #8B4513, #D2691E);
+    border-radius: 2px;
+  }
+  .candle::after {
+    content: '';
+    position: absolute;
+    top: -8px; left: 50%;
+    transform: translateX(-50%);
+    width: 6px; height: 10px;
+    background: radial-gradient(ellipse at center, #FFD700, #FF8C00, transparent);
+    border-radius: 50% 50% 20% 20%;
+    animation: flicker 0.1s ease-in-out infinite alternate;
+    box-shadow: 0 0 20px #FFD700, 0 0 40px rgba(255,140,0,0.5);
+  }
+  .candle.left { top: 20%; left: 15%; }
+  .candle.right { top: 20%; right: 15%; }
+  @keyframes flicker {
+    0% { transform: translateX(-50%) scaleY(1) scaleX(1); opacity: 1; }
+    100% { transform: translateX(-50%) scaleY(1.2) scaleX(0.8); opacity: 0.8; }
+  }
+  .ritual-btn {
+    background: transparent;
+    border: 1px solid rgba(192,192,192,0.4);
+    color: var(--silver-light);
+    padding: 18px 60px;
+    font-size: 14px;
+    letter-spacing: 6px;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: all 0.4s ease;
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    animation: fadeInUp 2s ease 1s forwards;
+  }
+  .ritual-btn:active { transform: scale(0.96); background: rgba(192,192,192,0.1); }
+  .shuffle-page {
+    min-height: 100vh;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .shuffle-table {
+    width: 100%; height: 100vh;
+    position: relative;
+    perspective: 1000px;
+  }
+  .shuffle-card {
+    position: absolute;
+    width: 70px; height: 110px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #1a1a2e, #0f0f1a);
+    border: 1px solid rgba(192,192,192,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: rgba(192,192,192,0.3);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .shuffle-card:active { cursor: grabbing; }
+  .shuffle-card .card-back-pattern {
+    width: 100%; height: 100%;
+    border-radius: 6px;
+    background: 
+      repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(192,192,192,0.05) 5px, rgba(192,192,192,0.05) 10px),
+      linear-gradient(135deg, #1a1a2e, #0f0f1a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .shuffle-card .card-back-pattern::after {
+    content: '✦';
+    font-size: 24px;
+    color: rgba(212,175,55,0.3);
+  }
+  .shuffle-card.flipped {
+    background: linear-gradient(135deg, #f5f5f5, #e0e0e0);
+    color: #1a1a1a;
+  }
+  .shuffle-card.flipped .card-back-pattern { display: none; }
+  .shuffle-card.flipped .card-face { display: flex; }
+  .card-face {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%; height: 100%;
+    padding: 8px;
+    text-align: center;
+  }
+  .card-face .card-name { font-size: 10px; font-weight: 600; letter-spacing: 1px; }
+  .card-face .card-num { font-size: 16px; margin-top: 4px; }
+  .shuffle-hint {
+    position: fixed;
+    bottom: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 13px;
+    color: var(--silver-dark);
+    letter-spacing: 2px;
+    z-index: 100;
+    text-align: center;
+    background: rgba(5,5,5,0.8);
+    padding: 12px 24px;
+    border-radius: 20px;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(192,192,192,0.1);
+  }
+  .reading-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .reading-title {
+    font-size: 20px;
+    letter-spacing: 6px;
+    text-align: center;
+    margin-bottom: 40px;
+    color: var(--silver-light);
+  }
+  .reading-card-reveal {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 40px;
+    flex-wrap: wrap;
+  }
+  .reading-card-item {
+    width: 100px; height: 160px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #1a1a2e, #0f0f1a);
+    border: 1px solid rgba(192,192,192,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.8s ease;
+  }
+  .reading-card-item.revealed {
+    background: linear-gradient(135deg, #f5f5f5, #e8e8e8);
+    border-color: rgba(212,175,55,0.4);
+    box-shadow: 0 0 30px rgba(212,175,55,0.2);
+  }
+  .reading-card-item .card-pos {
+    position: absolute;
+    top: 8px;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--silver-dark);
+  }
+  .reading-card-item.revealed .card-pos { color: #666; }
+  .reading-content {
+    max-width: 600px;
+    margin: 0 auto;
+  }
+  .reading-section {
+    margin-bottom: 32px;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: all 0.8s ease;
+  }
+  .reading-section.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .reading-section h3 {
+    font-size: 14px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    margin-bottom: 12px;
+    font-weight: 400;
+  }
+  .reading-section p {
+    font-size: 14px;
+    line-height: 2;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+  }
+  .reading-divider {
+    width: 40px;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--silver-dark), transparent);
+    margin: 24px auto;
+  }
+  .profile-page {
+    min-height: 100vh;
+    padding: 40px 20px 120px;
+  }
+  .profile-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 40px;
+  }
+  .profile-avatar {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--silver-dark), var(--silver));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    margin-bottom: 16px;
+    border: 2px solid rgba(192,192,192,0.3);
+    box-shadow: 0 0 30px rgba(192,192,192,0.2);
+  }
+  .profile-name {
+    font-size: 18px;
+    letter-spacing: 4px;
+    margin-bottom: 8px;
+  }
+  .profile-level {
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    padding: 4px 16px;
+    border: 1px solid rgba(212,175,55,0.3);
+    border-radius: 12px;
+  }
+  .profile-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .stat-box {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 12px;
+    text-align: center;
+  }
+  .stat-value {
+    font-size: 24px;
+    color: var(--silver-light);
+    margin-bottom: 4px;
+  }
+  .stat-label {
+    font-size: 10px;
+    color: var(--text-secondary);
+    letter-spacing: 2px;
+  }
+  .free-charges {
+    background: linear-gradient(135deg, rgba(212,175,55,0.1), rgba(192,192,192,0.05));
+    border: 1px solid rgba(212,175,55,0.2);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  .free-charges-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .free-charges-title {
+    font-size: 14px;
+    letter-spacing: 2px;
+  }
+  .free-charges-count {
+    font-size: 12px;
+    color: var(--accent);
+  }
+  .stars {
+    display: flex;
+    gap: 8px;
+  }
+  .star {
+    width: 24px; height: 24px;
+    color: var(--accent);
+    font-size: 20px;
+  }
+  .star.empty { color: var(--border); }
+  .menu-list {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  .menu-item:last-child { border-bottom: none; }
+  .menu-item:active { background: rgba(192,192,192,0.05); }
+  .menu-item-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .menu-item-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: rgba(192,192,192,0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+  .menu-item-text {
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+  .menu-item-arrow {
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+  .pay-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .pay-title {
+    font-size: 20px;
+    letter-spacing: 6px;
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .pay-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px 24px;
+    text-align: center;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .pay-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 2px;
+    background: linear-gradient(to right, transparent, var(--accent), transparent);
+  }
+  .pay-card-name {
+    font-size: 16px;
+    letter-spacing: 4px;
+    margin-bottom: 8px;
+  }
+  .pay-card-price {
+    font-size: 36px;
+    color: var(--silver-light);
+    margin-bottom: 8px;
+  }
+  .pay-card-price span {
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+  .pay-card-desc {
+    font-size: 12px;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+  }
+  .pay-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--silver-dark), var(--silver));
+    color: var(--bg-deep);
+    border: none;
+    padding: 18px;
+    font-size: 14px;
+    letter-spacing: 4px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s;
+  }
+  .pay-btn:active { transform: scale(0.98); opacity: 0.9; }
+  .vip-banner {
+    background: linear-gradient(135deg, rgba(212,175,55,0.15), rgba(192,192,192,0.05));
+    border: 1px solid rgba(212,175,55,0.3);
+    border-radius: 20px;
+    padding: 28px 24px;
+    margin-bottom: 24px;
+  }
+  .vip-title {
+    font-size: 18px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .vip-price {
+    font-size: 28px;
+    color: var(--silver-light);
+  }
+  .vip-price span { font-size: 14px; color: var(--text-secondary); }
+  .vip-features {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .vip-feature {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .vip-feature::before {
+    content: '✦';
+    color: var(--accent);
+    font-size: 10px;
+  }
+  .daily-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .daily-date {
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--silver-dark);
+    margin-bottom: 40px;
+  }
+  .daily-card-container {
+    width: 200px; height: 320px;
+    perspective: 1000px;
+    margin-bottom: 40px;
+  }
+  .daily-card-inner {
+    width: 100%; height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 1s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .daily-card-inner.flipped { transform: rotateY(180deg); }
+  .daily-card-front, .daily-card-back {
+    position: absolute;
+    width: 100%; height: 100%;
+    backface-visibility: hidden;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(192,192,192,0.2);
+  }
+  .daily-card-front {
+    background: linear-gradient(135deg, #1a1a2e, #0f0f1a);
+  }
+  .daily-card-front::after {
+    content: '✦';
+    font-size: 60px;
+    color: rgba(212,175,55,0.2);
+  }
+  .daily-card-back {
+    background: linear-gradient(135deg, #f5f5f5, #e8e8e8);
+    transform: rotateY(180deg);
+    flex-direction: column;
+    padding: 20px;
+    color: #1a1a1a;
+  }
+  .daily-card-name { font-size: 18px; letter-spacing: 4px; margin-bottom: 8px; }
+  .daily-card-keyword { font-size: 12px; color: #666; letter-spacing: 2px; }
+  .daily-message {
+    text-align: center;
+    max-width: 400px;
+  }
+  .daily-message-title {
+    font-size: 14px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+  .daily-message-text {
+    font-size: 14px;
+    line-height: 2;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+  }
+  .astro-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .astro-wheel {
+    width: 300px; height: 300px;
+    margin: 0 auto 40px;
+    position: relative;
+  }
+  .astro-wheel svg {
+    width: 100%; height: 100%;
+    animation: rotateSlow 60s linear infinite;
+  }
+  .astro-form {
+    max-width: 400px;
+    margin: 0 auto;
+  }
+  .form-group {
+    margin-bottom: 24px;
+  }
+  .form-label {
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--silver-dark);
+    margin-bottom: 12px;
+    display: block;
+  }
+  .form-input {
+    width: 100%;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    color: var(--text-primary);
+    font-size: 14px;
+    letter-spacing: 2px;
+    outline: none;
+    transition: border-color 0.3s;
+  }
+  .form-input:focus { border-color: var(--silver-dark); }
+  .chat-page {
+    min-height: 100vh;
+    padding: 20px 20px 120px;
+    display: flex;
+    flex-direction: column;
+  }
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 0;
+  }
+  .chat-message {
+    margin-bottom: 20px;
+    max-width: 80%;
+    animation: fadeInUp 0.5s ease;
+  }
+  .chat-message.user { margin-left: auto; }
+  .chat-bubble {
+    padding: 14px 18px;
+    border-radius: 18px;
+    font-size: 14px;
+    line-height: 1.6;
+    letter-spacing: 1px;
+  }
+  .chat-message.ai .chat-bubble {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    border-bottom-left-radius: 4px;
+  }
+  .chat-message.user .chat-bubble {
+    background: linear-gradient(135deg, var(--silver-dark), var(--silver));
+    color: var(--bg-deep);
+    border-bottom-right-radius: 4px;
+  }
+  .chat-input-area {
+    position: fixed;
+    bottom: 80px;
+    left: 0;
+    width: 100%;
+    padding: 12px 20px;
+    background: rgba(5,5,5,0.95);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 12px;
+  }
+  .chat-input {
+    flex: 1;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 12px 20px;
+    color: var(--text-primary);
+    font-size: 14px;
+    outline: none;
+  }
+  .chat-send {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--silver-dark), var(--silver));
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--bg-deep);
+    font-size: 18px;
+  }
+  .diary-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .diary-entry {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .diary-date {
+    font-size: 11px;
+    color: var(--silver-dark);
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+  .diary-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .diary-card-img {
+    width: 60px; height: 96px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #f5f5f5, #e0e0e0);
+    border: 1px solid rgba(192,192,192,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: #1a1a1a;
+    flex-shrink: 0;
+  }
+  .diary-card-info h4 {
+    font-size: 14px;
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+    color: var(--silver-light);
+  }
+  .diary-card-info p {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .diary-note {
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text-secondary);
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .diary-add-btn {
+    position: fixed;
+    bottom: 100px;
+    right: 20px;
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--silver-dark), var(--silver));
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    color: var(--bg-deep);
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+  .fade-in { animation: fadeIn 0.6s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .slide-up { animation: slideUp 0.6s ease; }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: translateY(0); } }
+  ::-webkit-scrollbar { width: 0; }
+  .loading-screen {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: var(--bg-deep);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.8s ease, visibility 0.8s;
+  }
+  .loading-screen.hidden { opacity: 0; visibility: hidden; }
+  .loading-emblem {
+    width: 80px; height: 80px;
+    border: 1px solid rgba(192,192,192,0.3);
+    border-radius: 50%;
+    animation: rotateSlow 3s linear infinite;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 24px;
+  }
+  .loading-emblem::after {
+    content: '✦';
+    font-size: 24px;
+    color: var(--silver);
+  }
+  .loading-text {
+    font-size: 12px;
+    letter-spacing: 6px;
+    color: var(--silver-dark);
+  }
+  .page-header {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%;
+    padding: 16px 20px;
+    background: rgba(5,5,5,0.9);
+    backdrop-filter: blur(20px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .back-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: rgba(192,192,192,0.08);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--silver);
+    cursor: pointer;
+    font-size: 16px;
+  }
+  .page-header-title {
+    font-size: 14px;
+    letter-spacing: 4px;
+    color: var(--silver-light);
+  }
+  .toast {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(20,20,20,0.95);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 32px;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: var(--silver-light);
+    z-index: 10000;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  @media (min-width: 768px) {
+    .app-container { max-width: 430px; margin: 0 auto; }
+    .bottom-nav { max-width: 430px; left: 50%; transform: translateX(-50%); }
+    .chat-input-area { max-width: 430px; left: 50%; transform: translateX(-50%); }
+    .page-header { max-width: 430px; left: 50%; transform: translateX(-50%); }
+  }
+
+  /* ===== 自由发问 ===== */
+  .question-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .question-intro {
+    text-align: center;
+    margin-bottom: 40px;
+    padding-top: 20px;
+  }
+  .question-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.6; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.1); }
+  }
+  .question-title {
+    font-size: 24px;
+    letter-spacing: 6px;
+    color: var(--silver-light);
+    margin-bottom: 12px;
+  }
+  .question-subtitle {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.8;
+    letter-spacing: 2px;
+  }
+  .question-form {
+    margin-bottom: 40px;
+  }
+  .question-input-area {
+    margin-bottom: 24px;
+  }
+  .question-input {
+    width: 100%;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    color: var(--text-primary);
+    font-size: 16px;
+    line-height: 1.8;
+    letter-spacing: 1px;
+    outline: none;
+    resize: none;
+    font-family: inherit;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .question-input:focus {
+    border-color: rgba(212,175,55,0.4);
+    box-shadow: 0 0 20px rgba(212,175,55,0.1);
+  }
+  .question-input::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.6;
+  }
+  .question-hint {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+    letter-spacing: 1px;
+  }
+  .question-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 32px;
+  }
+  .question-tag {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 10px 18px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.3s;
+    letter-spacing: 1px;
+  }
+  .question-tag:hover {
+    border-color: rgba(212,175,55,0.4);
+    color: var(--silver-light);
+    background: rgba(212,175,55,0.05);
+  }
+  .question-tag:active {
+    transform: scale(0.95);
+  }
+  .question-submit {
+    width: 100%;
+    background: linear-gradient(135deg, var(--silver-dark), var(--silver));
+    color: var(--bg-deep);
+    border: none;
+    padding: 18px;
+    font-size: 14px;
+    letter-spacing: 4px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: all 0.3s;
+  }
+  .question-submit:active {
+    transform: scale(0.98);
+    opacity: 0.9;
+  }
+  .question-history {
+    border-top: 1px solid var(--border);
+    padding-top: 24px;
+  }
+  .question-history-title {
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--silver-dark);
+    margin-bottom: 16px;
+  }
+  .question-history-item {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .question-history-item:active {
+    background: rgba(192,192,192,0.05);
+  }
+  .question-history-text {
+    font-size: 14px;
+    color: var(--silver-light);
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+  .question-history-meta {
+    font-size: 11px;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+  }
+
+  /* ===== AI 分析中 ===== */
+  .analyzing-page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .analyzing-emblem {
+    width: 120px;
+    height: 120px;
+    position: relative;
+    margin-bottom: 40px;
+  }
+  .analyzing-ring {
+    width: 100%;
+    height: 100%;
+    border: 1px solid rgba(192,192,192,0.2);
+    border-radius: 50%;
+    position: absolute;
+    animation: rotateSlow 4s linear infinite;
+  }
+  .analyzing-ring-inner {
+    width: 80px;
+    height: 80px;
+    border: 1px solid rgba(212,175,55,0.3);
+    border-radius: 50%;
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    animation: rotateSlow 3s linear infinite reverse;
+  }
+  .analyzing-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 32px;
+    color: var(--accent);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  .analyzing-text {
+    font-size: 18px;
+    letter-spacing: 4px;
+    color: var(--silver-light);
+    margin-bottom: 12px;
+    text-align: center;
+  }
+  .analyzing-subtext {
+    font-size: 13px;
+    color: var(--text-secondary);
+    letter-spacing: 2px;
+    margin-bottom: 40px;
+  }
+  .analyzing-progress {
+    width: 200px;
+    height: 2px;
+    background: var(--border);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+  .analyzing-progress-bar {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(to right, var(--silver-dark), var(--accent));
+    transition: width 0.5s ease;
+  }
+
+  /* ===== 推荐牌阵 ===== */
+  .spread-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .spread-question {
+    font-size: 18px;
+    color: var(--silver-light);
+    text-align: center;
+    margin-bottom: 24px;
+    padding: 0 20px;
+    line-height: 1.6;
+    letter-spacing: 1px;
+  }
+  .spread-question::before {
+    content: '"';
+    color: var(--accent);
+  }
+  .spread-question::after {
+    content: '"';
+    color: var(--accent);
+  }
+  .spread-ai-analysis {
+    background: linear-gradient(135deg, rgba(212,175,55,0.08), rgba(192,192,192,0.03));
+    border: 1px solid rgba(212,175,55,0.15);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 32px;
+  }
+  .spread-analysis-label {
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .spread-analysis-text {
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+  }
+  .spread-options {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .spread-option {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    cursor: pointer;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .spread-option:hover {
+    border-color: rgba(212,175,55,0.3);
+    box-shadow: 0 0 30px rgba(212,175,55,0.08);
+  }
+  .spread-option.selected {
+    border-color: rgba(212,175,55,0.5);
+    background: linear-gradient(135deg, rgba(212,175,55,0.08), rgba(192,192,192,0.03));
+  }
+  .spread-option.selected::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 3px;
+    height: 100%;
+    background: linear-gradient(to bottom, var(--accent), var(--silver-dark));
+  }
+  .spread-option-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .spread-option-name {
+    font-size: 16px;
+    letter-spacing: 3px;
+    color: var(--silver-light);
+  }
+  .spread-option-cards {
+    font-size: 11px;
+    color: var(--text-secondary);
+    background: rgba(192,192,192,0.08);
+    padding: 4px 10px;
+    border-radius: 10px;
+    letter-spacing: 1px;
+  }
+  .spread-option-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+    letter-spacing: 1px;
+  }
+  .spread-option-price {
+    font-size: 14px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .spread-option-reason {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    font-size: 10px;
+    color: var(--accent);
+    background: rgba(212,175,55,0.15);
+    padding: 4px 10px;
+    border-radius: 10px;
+    letter-spacing: 1px;
+  }
+
+
+  /* ===== 占星专区 ===== */
+  .astro-menu-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .astro-menu-header {
+    text-align: center;
+    margin-bottom: 40px;
+    padding-top: 20px;
+  }
+  .astro-menu-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+  }
+  .astro-menu-title {
+    font-size: 24px;
+    letter-spacing: 6px;
+    color: var(--silver-light);
+    margin-bottom: 8px;
+  }
+  .astro-menu-subtitle {
+    font-size: 13px;
+    color: var(--text-secondary);
+    letter-spacing: 2px;
+  }
+  .astro-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+  .astro-menu-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .astro-menu-card:active {
+    transform: scale(0.96);
+    background: rgba(192,192,192,0.05);
+  }
+  .astro-menu-card-icon {
+    font-size: 32px;
+    margin-bottom: 12px;
+  }
+  .astro-menu-card-name {
+    font-size: 14px;
+    letter-spacing: 3px;
+    color: var(--silver-light);
+    margin-bottom: 6px;
+  }
+  .astro-menu-card-desc {
+    font-size: 11px;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+  }
+
+  /* 合盘页面 */
+  .synastry-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .synastry-header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .synastry-title {
+    font-size: 20px;
+    letter-spacing: 6px;
+    color: var(--silver-light);
+    margin-bottom: 8px;
+  }
+  .synastry-subtitle {
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .synastry-person {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .synastry-person-label {
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+  .synastry-result {
+    background: linear-gradient(135deg, rgba(212,175,55,0.1), rgba(192,192,192,0.05));
+    border: 1px solid rgba(212,175,55,0.2);
+    border-radius: 20px;
+    padding: 32px 24px;
+    text-align: center;
+    margin-top: 32px;
+  }
+  .synastry-score {
+    font-size: 56px;
+    color: var(--accent);
+    font-weight: 300;
+    letter-spacing: 4px;
+    margin-bottom: 8px;
+  }
+  .synastry-score-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    letter-spacing: 2px;
+    margin-bottom: 24px;
+  }
+  .synastry-aspects {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: left;
+  }
+  .synastry-aspect {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .synastry-aspect-bar {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .synastry-aspect-fill {
+    height: 100%;
+    background: linear-gradient(to right, var(--silver-dark), var(--accent));
+    border-radius: 2px;
+    transition: width 1s ease;
+  }
+
+  /* 占星运势 */
+  .horoscope-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .horoscope-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 32px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 6px;
+  }
+  .horoscope-tab {
+    flex: 1;
+    text-align: center;
+    padding: 12px;
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: var(--text-secondary);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .horoscope-tab.active {
+    background: linear-gradient(135deg, rgba(212,175,55,0.15), rgba(192,192,192,0.05));
+    color: var(--silver-light);
+    border: 1px solid rgba(212,175,55,0.2);
+  }
+  .horoscope-content {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 24px;
+  }
+  .horoscope-sign {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .horoscope-sign-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--silver-dark), var(--silver));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+  }
+  .horoscope-sign-info h3 {
+    font-size: 18px;
+    letter-spacing: 3px;
+    color: var(--silver-light);
+    margin-bottom: 4px;
+  }
+  .horoscope-sign-info p {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .horoscope-section {
+    margin-bottom: 24px;
+  }
+  .horoscope-section:last-child {
+    margin-bottom: 0;
+  }
+  .horoscope-section-title {
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .horoscope-section-text {
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+  }
+  .horoscope-rating {
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .horoscope-star {
+    color: var(--accent);
+    font-size: 14px;
+  }
+  .horoscope-star.empty {
+    color: var(--border);
+  }
+
+  /* 占星知识库 */
+  .astro-knowledge-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .knowledge-search {
+    margin-bottom: 24px;
+  }
+  .knowledge-search-input {
+    width: 100%;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 20px;
+    color: var(--text-primary);
+    font-size: 14px;
+    outline: none;
+  }
+  .knowledge-search-input:focus {
+    border-color: var(--silver-dark);
+  }
+  .knowledge-category {
+    margin-bottom: 32px;
+  }
+  .knowledge-category-title {
+    font-size: 14px;
+    letter-spacing: 4px;
+    color: var(--silver-light);
+    margin-bottom: 16px;
+  }
+  .knowledge-item {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .knowledge-item:active {
+    background: rgba(192,192,192,0.05);
+  }
+  .knowledge-item-title {
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: var(--silver-light);
+    margin-bottom: 6px;
+  }
+  .knowledge-item-desc {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+
+  /* ===== 用户中心 ===== */
+  .login-page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+  .login-logo {
+    font-size: 48px;
+    font-weight: 300;
+    letter-spacing: 12px;
+    color: var(--silver-light);
+    margin-bottom: 8px;
+    text-shadow: 0 0 40px rgba(192,192,192,0.3);
+  }
+  .login-subtitle {
+    font-size: 13px;
+    color: var(--silver-dark);
+    letter-spacing: 4px;
+    margin-bottom: 60px;
+  }
+  .login-form {
+    width: 100%;
+    max-width: 400px;
+  }
+  .login-input-group {
+    margin-bottom: 20px;
+  }
+  .login-input {
+    width: 100%;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    color: var(--text-primary);
+    font-size: 15px;
+    letter-spacing: 2px;
+    outline: none;
+    transition: border-color 0.3s;
+  }
+  .login-input:focus {
+    border-color: var(--silver-dark);
+  }
+  .login-input::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.5;
+  }
+  .login-verify-group {
+    display: flex;
+    gap: 12px;
+  }
+  .login-verify-group .login-input {
+    flex: 1;
+  }
+  .login-verify-btn {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    color: var(--silver);
+    padding: 0 20px;
+    font-size: 13px;
+    letter-spacing: 1px;
+    border-radius: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.3s;
+  }
+  .login-verify-btn:active {
+    background: rgba(192,192,192,0.1);
+  }
+  .login-verify-btn:disabled {
+    color: var(--text-secondary);
+    cursor: not-allowed;
+  }
+  .login-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--silver-dark), var(--silver));
+    color: var(--bg-deep);
+    border: none;
+    padding: 18px;
+    font-size: 15px;
+    letter-spacing: 4px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 600;
+    margin-top: 12px;
+    transition: all 0.3s;
+  }
+  .login-btn:active {
+    transform: scale(0.98);
+    opacity: 0.9;
+  }
+  .login-divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 32px 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    letter-spacing: 2px;
+  }
+  .login-divider::before,
+  .login-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .login-wechat-btn {
+    width: 100%;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    padding: 16px;
+    font-size: 14px;
+    letter-spacing: 2px;
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: all 0.3s;
+  }
+  .login-wechat-btn:active {
+    background: rgba(192,192,192,0.05);
+  }
+  .login-agreement {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 24px;
+    line-height: 1.8;
+    letter-spacing: 1px;
+  }
+  .login-agreement a {
+    color: var(--silver);
+    text-decoration: none;
+  }
+
+  /* 订单页面 */
+  .orders-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .orders-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .orders-tab {
+    flex: 1;
+    text-align: center;
+    padding: 12px;
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: var(--text-secondary);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .orders-tab.active {
+    background: linear-gradient(135deg, rgba(212,175,55,0.15), rgba(192,192,192,0.05));
+    color: var(--silver-light);
+    border-color: rgba(212,175,55,0.2);
+  }
+  .order-item {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .order-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .order-name {
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: var(--silver-light);
+  }
+  .order-status {
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 10px;
+    letter-spacing: 1px;
+  }
+  .order-status.paid {
+    background: rgba(212,175,55,0.15);
+    color: var(--accent);
+  }
+  .order-status.pending {
+    background: rgba(192,192,192,0.1);
+    color: var(--text-secondary);
+  }
+  .order-meta {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+  }
+  .order-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .order-price {
+    font-size: 16px;
+    color: var(--silver-light);
+  }
+  .order-action {
+    font-size: 12px;
+    color: var(--accent);
+    cursor: pointer;
+    letter-spacing: 1px;
+  }
+
+  /* 余额/充值 */
+  .balance-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .balance-card {
+    background: linear-gradient(135deg, rgba(212,175,55,0.15), rgba(192,192,192,0.05));
+    border: 1px solid rgba(212,175,55,0.3);
+    border-radius: 20px;
+    padding: 32px 24px;
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  .balance-label {
+    font-size: 12px;
+    letter-spacing: 4px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+  }
+  .balance-amount {
+    font-size: 48px;
+    color: var(--silver-light);
+    font-weight: 300;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+  .balance-amount span {
+    font-size: 20px;
+    color: var(--text-secondary);
+  }
+  .balance-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+  }
+  .balance-action-btn {
+    flex: 1;
+    background: var(--bg-deep);
+    border: 1px solid rgba(212,175,55,0.3);
+    color: var(--accent);
+    padding: 14px;
+    font-size: 13px;
+    letter-spacing: 2px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .balance-action-btn:active {
+    background: rgba(212,175,55,0.1);
+  }
+  .recharge-options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .recharge-option {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .recharge-option.selected {
+    border-color: rgba(212,175,55,0.5);
+    background: rgba(212,175,55,0.08);
+  }
+  .recharge-option-amount {
+    font-size: 20px;
+    color: var(--silver-light);
+    margin-bottom: 4px;
+  }
+  .recharge-option-bonus {
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  /* 优惠券 */
+  .coupon-page {
+    min-height: 100vh;
+    padding: 60px 20px 120px;
+  }
+  .coupon-item {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .coupon-item::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 3px;
+    height: 100%;
+    background: linear-gradient(to bottom, var(--accent), var(--silver-dark));
+  }
+  .coupon-value {
+    font-size: 28px;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .coupon-value span {
+    font-size: 14px;
+  }
+  .coupon-name {
+    font-size: 14px;
+    color: var(--silver-light);
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .coupon-meta {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+  .coupon-status {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 10px;
+  }
+  .coupon-status.valid {
+    background: rgba(212,175,55,0.15);
+    color: var(--accent);
+  }
+  .coupon-status.used {
+    background: rgba(192,192,192,0.1);
+    color: var(--text-secondary);
+  }
+
+
+  /* 模态框遮罩点击关闭 */
+  #knowledge-modal, #astro-result-modal {
+    cursor: pointer;
+  }
+  #knowledge-modal > div, #astro-result-modal > div {
+    cursor: default;
+  }
+
+  /* 选中状态动画 */
+  .spread-option.selected {
+    transform: translateX(4px);
+  }
+
+  /* 充值选项悬停效果 */
+  .recharge-option:hover {
+    border-color: rgba(212,175,55,0.3);
+  }
+
+  /* 订单项悬停 */
+  .order-item:hover {
+    border-color: rgba(192,192,192,0.15);
+  }
+
+  /* 优惠券悬停 */
+  .coupon-item:hover {
+    border-color: rgba(212,175,55,0.2);
+    transform: translateX(2px);
+    transition: all 0.3s;
+  }
+
+  /* 知识库项悬停 */
+  .knowledge-item:hover {
+    border-color: rgba(192,192,192,0.2);
+    background: rgba(192,192,192,0.03);
+  }
+
+  /* 占星菜单卡片悬停 */
+  .astro-menu-card:hover {
+    border-color: rgba(212,175,55,0.3);
+    box-shadow: 0 0 20px rgba(212,175,55,0.05);
+  }
+
+  /* 运势标签切换动画 */
+  .horoscope-tab {
+    position: relative;
+    overflow: hidden;
+  }
+  .horoscope-tab::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 0;
+    height: 2px;
+    background: var(--accent);
+    transition: all 0.3s;
+    transform: translateX(-50%);
+  }
+  .horoscope-tab.active::after {
+    width: 60%;
+  }
+
+  /* 合盘结果动画 */
+  .synastry-result {
+    animation: fadeInUp 0.8s ease;
+  }
+
+  /* 登录输入框聚焦 */
+  .login-input:focus {
+    border-color: var(--silver-dark);
+    box-shadow: 0 0 0 2px rgba(192,192,192,0.1);
+  }
+
+  /* 退出登录项特殊样式 */
+  .menu-item:active {
+    background: rgba(192,192,192,0.05);
+  }
+
+
+  /* ===== 牌阵选择增强 ===== */
+  .spread-option {
+    position: relative;
+    overflow: hidden;
+  }
+  .spread-option::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(212,175,55,0.05), transparent);
+    transition: left 0.6s;
+  }
+  .spread-option:hover::before {
+    left: 100%;
+  }
+  .spread-option.selected {
+    border-color: rgba(212,175,55,0.5);
+    background: linear-gradient(135deg, rgba(212,175,55,0.08), rgba(192,192,192,0.03));
+    transform: translateX(4px);
+  }
+  .spread-option.selected::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 3px;
+    height: 100%;
+    background: linear-gradient(to bottom, var(--accent), var(--silver-dark));
+  }
+  .spread-option.selected::after {
+    content: '✓';
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 24px;
+    height: 24px;
+    background: var(--accent);
+    color: var(--bg-deep);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  .spread-option-reason {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    font-size: 10px;
+    color: var(--accent);
+    background: rgba(212,175,55,0.15);
+    padding: 4px 10px;
+    border-radius: 10px;
+    letter-spacing: 1px;
+  }
+  .spread-option.selected .spread-option-reason {
+    display: none;
+  }
+
+  /* 牌阵预览 */
+  .spread-preview {
+    display: flex;
+    gap: 6px;
+    margin-top: 12px;
+    opacity: 0.6;
+  }
+  .spread-preview-card {
+    width: 24px;
+    height: 36px;
+    border-radius: 3px;
+    border: 1px solid rgba(192,192,192,0.2);
+    background: linear-gradient(135deg, #1a1a2e, #0f0f1a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8px;
+    color: rgba(192,192,192,0.3);
+  }
+
+  /* AI分析区域增强 */
+  .spread-ai-analysis {
+    position: relative;
+    overflow: hidden;
+  }
+  .spread-ai-analysis::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(to right, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+
+  /* 确认按钮增强 */
+  .spread-confirm-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--silver-dark), var(--silver));
+    color: var(--bg-deep);
+    border: none;
+    padding: 18px;
+    font-size: 14px;
+    letter-spacing: 4px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 600;
+    margin-top: 32px;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .spread-confirm-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+    transition: left 0.6s;
+  }
+  .spread-confirm-btn:hover::before {
+    left: 100%;
+  }
+  .spread-confirm-btn:active {
+    transform: scale(0.98);
+  }
+  .spread-confirm-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+</style>
+</head>
+<body>
+
+<div class="loading-screen" id="loading">
+  <div class="loading-emblem"></div>
+  <div class="loading-text">玄机</div>
+</div>
+
+<canvas id="bg-canvas"></canvas>
+<div class="bg-overlay"></div>
+<div class="fog-layer"></div>
+
+<div class="app-container">
+
+  <div class="page active" id="page-home">
+    <div class="hero-section">
+      <div class="logo">NOCTURNE</div>
+      <div class="brand-name">玄机</div>
+      <div class="tagline">Everything has an answer.</div>
+      <div class="emblem-container">
+        <div class="emblem-outer"></div>
+        <div class="emblem-inner">
+          <div class="emblem-cross"></div>
+          <div class="emblem-moon"></div>
+        </div>
+      </div>
+      <button class="cta-btn" onclick="checkCanDivinate(() => navigateTo('ritual'))">开始占卜</button>
+    </div>
+    <div class="cards-section">
+      <div class="section-title">探索未知</div>
+      <div class="big-card" onclick="startDivination('love')">
+        <div class="big-card-bg love"></div>
+        <div class="silhouette"></div>
+        <div class="big-card-tarot"></div>
+        <div class="big-card-content">
+          <div class="big-card-icon">❤️</div>
+          <div class="big-card-title">感情</div>
+          <div class="big-card-desc">他现在真正想我吗？</div>
+        </div>
+      </div>
+      <div class="big-card" onclick="startDivination('wealth')">
+        <div class="big-card-bg wealth"></div>
+        <div class="silhouette"></div>
+        <div class="big-card-tarot"></div>
+        <div class="big-card-content">
+          <div class="big-card-icon">💰</div>
+          <div class="big-card-title">财富</div>
+          <div class="big-card-desc">我未来三个月财运如何？</div>
+        </div>
+      </div>
+      <div class="big-card" onclick="startDivination('career')">
+        <div class="big-card-bg career"></div>
+        <div class="silhouette"></div>
+        <div class="big-card-tarot"></div>
+        <div class="big-card-content">
+          <div class="big-card-icon">💼</div>
+          <div class="big-card-title">事业</div>
+          <div class="big-card-desc">我的事业会迎来转机吗？</div>
+        </div>
+      </div>
+      <div class="big-card" onclick="navigateTo('daily')">
+        <div class="big-card-bg daily"></div>
+        <div class="big-card-tarot"></div>
+        <div class="big-card-content">
+          <div class="big-card-icon">✨</div>
+          <div class="big-card-title">每日运势</div>
+          <div class="big-card-desc">今日宇宙给你的讯息</div>
+        </div>
+      </div>
+      <div class="big-card" onclick="navigateTo('astro-menu')">
+        <div class="big-card-bg daily"></div>
+        <div class="big-card-tarot"></div>
+        <div class="big-card-content">
+          <div class="big-card-icon">♈</div>
+          <div class="big-card-title">星盘</div>
+          <div class="big-card-desc">输入出生日期，解读你的命运星图</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-ritual">
+    <div class="ritual-bg"></div>
+    <div class="ritual-page">
+      <div class="ritual-text" id="ritual-text">闭上眼睛<br>想着 Ta<br>让直觉引导你</div>
+      <div class="ritual-table">
+        <div class="candle left"></div>
+        <div class="candle right"></div>
+      </div>
+      <button class="ritual-btn" onclick="startShuffleWithCheck()">开始仪式</button>
+    </div>
+  </div>
+
+  <div class="page" id="page-shuffle">
+    <div class="shuffle-page" id="shuffle-container">
+      <div class="shuffle-table" id="shuffle-table"></div>
+      <div class="shuffle-hint" id="shuffle-hint">78张牌正在洗牌...请稍候</div>
+    </div>
+  </div>
+
+  <div class="page" id="page-reading">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('home')">←</button>
+      <div class="page-header-title">牌阵解读</div>
+    </div>
+    <div class="reading-page">
+      <div class="reading-title">三张牌阵</div>
+      <div class="reading-card-reveal" id="reading-cards">
+        <div class="reading-card-item" data-pos="past"><div class="card-pos">过去</div></div>
+        <div class="reading-card-item" data-pos="present"><div class="card-pos">现在</div></div>
+        <div class="reading-card-item" data-pos="future"><div class="card-pos">未来</div></div>
+      </div>
+      <div class="reading-content" id="reading-content">
+        <div class="reading-section" id="sec-past">
+          <h3>过去 · 圣杯二</h3>
+          <p>你们之间曾有一段深刻的情感联结。这段关系建立在相互理解和尊重的基础上，虽然可能有波折，但那份真挚的情感一直存在。</p>
+        </div>
+        <div class="reading-divider"></div>
+        <div class="reading-section" id="sec-present">
+          <h3>现在 · 月亮</h3>
+          <p>此刻你们的关系笼罩在一层迷雾中。有不明确的信息，也有隐藏的恐惧。他可能在犹豫，不知道如何表达真实的感受。</p>
+        </div>
+        <div class="reading-divider"></div>
+        <div class="reading-section" id="sec-future">
+          <h3>未来 · 恋人</h3>
+          <p>未来存在一个重大的选择时刻。这不是命运的安排，而是你们共同的决定。如果双方都愿意坦诚面对，关系将迎来转机。</p>
+        </div>
+        <div class="reading-divider"></div>
+        <div class="reading-section" id="sec-summary">
+          <h3>综合指引</h3>
+          <p>他确实在想你，但内心充满矛盾。过去的情感基础还在，现在的迷茫需要沟通来化解。未来掌握在你们手中，关键在于是否愿意打破沉默，直面真实的感受。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-profile">
+    <div class="profile-page">
+      <div class="profile-header">
+        <div class="profile-avatar">🌙</div>
+        <div class="profile-name">神秘占卜师</div>
+        <div class="profile-level">LV.3 星月行者</div>
+      </div>
+      <div class="profile-stats">
+        <div class="stat-box"><div class="stat-value">28</div><div class="stat-label">占卜次数</div></div>
+        <div class="stat-box"><div class="stat-value">7</div><div class="stat-label">连续签到</div></div>
+        <div class="stat-box"><div class="stat-value">12</div><div class="stat-label">塔罗日记</div></div>
+      </div>
+      <div class="free-charges" onclick="showToast('每日0点自动重置免费次数')" style="cursor:pointer">
+        <div class="free-charges-header">
+          <div class="free-charges-title">今日免费次数</div>
+          <div class="free-charges-count" id="free-charges-count">已使用 0/3</div>
+        </div>
+        <div class="stars" id="free-charges-stars">
+          <div class="star">★</div>
+          <div class="star">★</div>
+          <div class="star">★</div>
+        </div>
+        <div style="font-size:11px;color:#555;margin-top:8px;letter-spacing:1px">每日 0 点自动重置 · 点击了解详情</div>
+      </div>
+      <div class="free-charges">
+        <div class="free-charges-header">
+          <div class="free-charges-title">账户余额</div>
+          <div class="free-charges-count" style="cursor:pointer" onclick="navigateTo('balance')">¥128.50 ›</div>
+        </div>
+        <div style="font-size:12px;color:var(--text-secondary);letter-spacing:1px">充值享优惠，VIP 更划算</div>
+      </div>
+      <div class="menu-list">
+        <div class="menu-item" onclick="navigateTo('orders')">
+          <div class="menu-item-left"><div class="menu-item-icon">📋</div><div class="menu-item-text">我的订单</div></div>
+          <div class="menu-item-arrow">›</div>
+        </div>
+        <div class="menu-item" onclick="navigateTo('diary')">
+          <div class="menu-item-left"><div class="menu-item-icon">📓</div><div class="menu-item-text">塔罗日记</div></div>
+          <div class="menu-item-arrow">›</div>
+        </div>
+        <div class="menu-item" onclick="navigateTo('favorites')">
+          <div class="menu-item-left"><div class="menu-item-icon">🔖</div><div class="menu-item-text">收藏</div></div>
+          <div class="menu-item-arrow">›</div>
+        </div>
+        <div class="menu-item" onclick="navigateTo('vip')">
+          <div class="menu-item-left"><div class="menu-item-icon">👑</div><div class="menu-item-text">会员中心</div></div>
+          <div class="menu-item-arrow">›</div>
+        </div>
+        <div class="menu-item" onclick="navigateTo('pay')">
+          <div class="menu-item-left"><div class="menu-item-icon">💎</div><div class="menu-item-text">充值</div></div>
+          <div class="menu-item-arrow">›</div>
+        </div>
+        <div class="menu-item">
+          <div class="menu-item-left"><div class="menu-item-icon">🎁</div><div class="menu-item-text">邀请码</div></div>
+          <div class="menu-item-arrow">›</div>
+        </div>
+        <div class="menu-item">
+          <div class="menu-item-left"><div class="menu-item-icon">⚙️</div><div class="menu-item-text">设置</div></div>
+          <div class="menu-item-arrow">›</div>
+        </div>
+        <div class="menu-item" onclick="logout()">
+          <div class="menu-item-left"><div class="menu-item-icon" style="color:#c44;">🚪</div><div class="menu-item-text" style="color:#c44;">退出登录</div></div>
+          <div class="menu-item-arrow" style="color:#c44;">›</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-pay">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('profile')">←</button>
+      <div class="page-header-title">充值</div>
+    </div>
+    <div class="pay-page">
+      <div class="pay-title">选择服务</div>
+      <div class="pay-card">
+        <div class="pay-card-name">极速三张牌</div>
+        <div class="pay-card-price">¥1.00</div>
+        <div class="pay-card-desc">快速获得今日指引</div>
+        <button class="pay-btn" style="margin-top:20px" onclick="showToast('支付功能开发中')">立即购买</button>
+      </div>
+      <div class="pay-card">
+        <div class="pay-card-name">感情深度解析</div>
+        <div class="pay-card-price">¥3.90</div>
+        <div class="pay-card-desc">深度解读感情走向</div>
+        <button class="pay-btn" style="margin-top:20px" onclick="showToast('支付功能开发中')">立即购买</button>
+      </div>
+      <div class="pay-card">
+        <div class="pay-card-name">未来发展</div>
+        <div class="pay-card-price">¥6.90</div>
+        <div class="pay-card-desc">全方位未来预测</div>
+        <button class="pay-btn" style="margin-top:20px" onclick="showToast('支付功能开发中')">立即购买</button>
+      </div>
+      <div class="pay-card">
+        <div class="pay-card-name">星盘解析</div>
+        <div class="pay-card-price">¥9.90</div>
+        <div class="pay-card-desc">完整星盘分析报告</div>
+        <button class="pay-btn" style="margin-top:20px" onclick="showToast('支付功能开发中')">立即购买</button>
+      </div>
+      <div class="vip-banner">
+        <div class="vip-title">VIP 会员</div>
+        <div class="vip-price">¥39<span>/月</span></div>
+        <div class="vip-features">
+          <div class="vip-feature">无限普通占卜</div>
+          <div class="vip-feature">高级牌阵 5 折优惠</div>
+          <div class="vip-feature">专属 AI 解读</div>
+          <div class="vip-feature">每日塔罗优先体验</div>
+        </div>
+        <button class="pay-btn" style="margin-top:24px" onclick="showToast('支付功能开发中')">开通会员</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-daily">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('home')">←</button>
+      <div class="page-header-title">每日塔罗</div>
+    </div>
+    <div class="daily-page">
+      <div class="daily-date" id="daily-date">2026.06.13</div>
+      <div class="daily-card-container" onclick="flipDailyCard()">
+        <div class="daily-card-inner" id="daily-card">
+          <div class="daily-card-front"></div>
+          <div class="daily-card-back">
+            <div class="daily-card-name">太阳</div>
+            <div class="daily-card-keyword">光明 · 成功 · 喜悦</div>
+          </div>
+        </div>
+      </div>
+      <div class="daily-message">
+        <div class="daily-message-title">今日宇宙讯息</div>
+        <div class="daily-message-text" id="daily-message">今天是一个充满光明和正能量的日子。太阳牌预示着成功、喜悦和清晰的视野。无论你面对什么挑战，保持乐观的态度，答案就在眼前。</div>
+      </div>
+      <button class="cta-btn" style="margin-top:40px" onclick="shareDaily()">分享到朋友圈</button>
+    </div>
+  </div>
+
+  <div class="page" id="page-astro">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('home')">←</button>
+      <div class="page-header-title">星盘</div>
+    </div>
+    <div class="astro-page">
+      <div class="astro-wheel">
+        <svg viewBox="0 0 300 300">
+          <circle cx="150" cy="150" r="140" fill="none" stroke="rgba(192,192,192,0.15)" stroke-width="1"/>
+          <circle cx="150" cy="150" r="100" fill="none" stroke="rgba(192,192,192,0.1)" stroke-width="1"/>
+          <circle cx="150" cy="150" r="60" fill="none" stroke="rgba(192,192,192,0.1)" stroke-width="1"/>
+          <line x1="150" y1="10" x2="150" y2="290" stroke="rgba(192,192,192,0.1)" stroke-width="1"/>
+          <line x1="10" y1="150" x2="290" y2="150" stroke="rgba(192,192,192,0.1)" stroke-width="1"/>
+          <line x1="44" y1="44" x2="256" y2="256" stroke="rgba(192,192,192,0.1)" stroke-width="1"/>
+          <line x1="256" y1="44" x2="44" y2="256" stroke="rgba(192,192,192,0.1)" stroke-width="1"/>
+          <circle cx="150" cy="150" r="8" fill="#d4af37" opacity="0.6"/>
+        </svg>
+      </div>
+      <div class="astro-form">
+        <div class="form-group">
+          <label class="form-label">出生日期</label>
+          <input type="date" class="form-input" id="birth-date">
+        </div>
+        <div class="form-group">
+          <label class="form-label">出生时间</label>
+          <input type="time" class="form-input" id="birth-time">
+        </div>
+        <div class="form-group">
+          <label class="form-label">出生地点</label>
+          <input type="text" class="form-input" placeholder="请输入城市" id="birth-place">
+        </div>
+        <button class="pay-btn" onclick="generateAstro()">生成星盘</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-chat">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('home')">←</button>
+      <div class="page-header-title">AI 占卜师</div>
+    </div>
+    <div class="chat-page">
+      <div class="chat-messages" id="chat-messages">
+        <div class="chat-message ai">
+          <div class="chat-bubble">欢迎来到玄机 AI 占卜。告诉我你想了解什么，我会为你推荐最适合的牌阵。</div>
+        </div>
+      </div>
+    </div>
+    <div class="chat-input-area">
+      <input type="text" class="chat-input" placeholder="输入你的问题..." id="chat-input" onkeypress="if(event.key==='Enter')sendChat()">
+      <button class="chat-send" onclick="sendChat()">➤</button>
+    </div>
+  </div>
+
+  <div class="page" id="page-diary">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('profile')">←</button>
+      <div class="page-header-title">塔罗日记</div>
+    </div>
+    <div class="diary-page">
+      <div class="diary-entry">
+        <div class="diary-date">2026.06.12</div>
+        <div class="diary-card">
+          <div class="diary-card-img">月亮</div>
+          <div class="diary-card-info">
+            <h4>月亮 · 正位</h4>
+            <p>感情 · 迷茫与直觉</p>
+          </div>
+        </div>
+        <div class="diary-note">今天抽到了月亮牌，感觉内心很不安。晚上他果然发来了消息，说最近工作压力大。有时候直觉真的很准。</div>
+      </div>
+      <div class="diary-entry">
+        <div class="diary-date">2026.06.10</div>
+        <div class="diary-card">
+          <div class="diary-card-img">恋人</div>
+          <div class="diary-card-info">
+            <h4>恋人 · 正位</h4>
+            <p>事业 · 选择与机遇</p>
+          </div>
+        </div>
+        <div class="diary-note">面临两个工作机会的选择，恋人牌提醒我要听从内心。最后选择了更有挑战性的那个，今天收到了 offer！</div>
+      </div>
+      <div class="diary-entry">
+        <div class="diary-date">2026.06.08</div>
+        <div class="diary-card">
+          <div class="diary-card-img">命运之轮</div>
+          <div class="diary-card-info">
+            <h4>命运之轮 · 正位</h4>
+            <p>财富 · 转折与机遇</p>
+          </div>
+        </div>
+        <div class="diary-note">命运之轮出现了，感觉生活要有变化。果然第二天就收到了一笔意外之财，虽然不多，但很惊喜。</div>
+      </div>
+      <button class="diary-add-btn" onclick="showToast('日记功能开发中')">+</button>
+    </div>
+  </div>
+
+  <div class="page" id="page-history">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('profile')">←</button>
+      <div class="page-header-title">历史记录</div>
+    </div>
+    <div class="diary-page">
+      <div class="diary-entry">
+        <div class="diary-date">2026.06.13 · 感情</div>
+        <div class="diary-card">
+          <div class="diary-card-img">圣杯二</div>
+          <div class="diary-card-info">
+            <h4>三张牌阵</h4>
+            <p>他现在真正想我吗？</p>
+          </div>
+        </div>
+      </div>
+      <div class="diary-entry">
+        <div class="diary-date">2026.06.11 · 财富</div>
+        <div class="diary-card">
+          <div class="diary-card-img">金币十</div>
+          <div class="diary-card-info">
+            <h4>凯尔特十字</h4>
+            <p>未来三个月财运</p>
+          </div>
+        </div>
+      </div>
+      <div class="diary-entry">
+        <div class="diary-date">2026.06.09 · 事业</div>
+        <div class="diary-card">
+          <div class="diary-card-img">权杖三</div>
+          <div class="diary-card-info">
+            <h4>事业牌阵</h4>
+            <p>事业转机预测</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-favorites">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('profile')">←</button>
+      <div class="page-header-title">我的收藏</div>
+    </div>
+    <div class="diary-page">
+      <div class="diary-entry">
+        <div class="diary-date">收藏于 2026.06.12</div>
+        <div class="diary-card">
+          <div class="diary-card-img">太阳</div>
+          <div class="diary-card-info">
+            <h4>太阳 · 正位</h4>
+            <p>每日塔罗 · 光明</p>
+          </div>
+        </div>
+      </div>
+      <div class="diary-entry">
+        <div class="diary-date">收藏于 2026.06.10</div>
+        <div class="diary-card">
+          <div class="diary-card-img">星星</div>
+          <div class="diary-card-info">
+            <h4>星星 · 正位</h4>
+            <p>感情占卜 · 希望</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ===== 自由发问 ===== -->
+  <div class="page" id="page-question">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('home')">←</button>
+      <div class="page-header-title">自由发问</div>
+    </div>
+    <div class="question-page">
+      <div class="question-intro">
+        <div class="question-icon">✦</div>
+        <div class="question-title">向宇宙提问</div>
+        <div class="question-subtitle">任何问题都可以<br>塔罗会给你答案</div>
+      </div>
+
+      <div class="question-form">
+        <div class="question-input-area">
+          <textarea class="question-input" id="question-text" placeholder="例如：他今天为什么没回我消息？&#10;我应不应该接受这个新工作？&#10;我们还能复合吗？" rows="4"></textarea>
+          <div class="question-hint">越具体的问题，得到的指引越清晰</div>
+        </div>
+
+        <div class="question-tags">
+          <div class="question-tag" onclick="setQuestion('他今天为什么没回我消息？')">💬 感情</div>
+          <div class="question-tag" onclick="quickQuestion('我应不应该接受这个新工作？')">💼 事业</div>
+          <div class="question-tag" onclick="setQuestion('未来三个月财运如何？')">💰 财富</div>
+          <div class="question-tag" onclick="setQuestion('我最近的健康需要注意什么？')">🏥 健康</div>
+          <div class="question-tag" onclick="setQuestion('我应该继续等待还是主动出击？')">⏳ 抉择</div>
+          <div class="question-tag" onclick="setQuestion('这段友谊还能修复吗？')">🤝 人际</div>
+        </div>
+
+        <button class="question-submit" onclick="submitQuestion()">
+          <span>开始占卜</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+
+      <div class="question-history">
+        <div class="question-history-title">最近提问</div>
+        <div class="question-history-item" onclick="quickQuestion('他今天为什么没回我消息？')">
+          <div class="question-history-text">他今天为什么没回我消息？</div>
+          <div class="question-history-meta">2小时前 · 三张牌阵</div>
+        </div>
+        <div class="question-history-item" onclick="quickQuestion('我应不应该接受这个新工作？')">
+          <div class="question-history-text">我应不应该接受这个新工作？</div>
+          <div class="question-history-meta">昨天 · 二选一牌阵</div>
+        </div>
+        <div class="question-history-item" onclick="quickQuestion('我们还能复合吗？')">
+          <div class="question-history-text">我们还能复合吗？</div>
+          <div class="question-history-meta">3天前 · 关系牌阵</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== AI 分析中 ===== -->
+  <div class="page" id="page-analyzing">
+    <div class="analyzing-page">
+      <div class="analyzing-emblem">
+        <div class="analyzing-ring"></div>
+        <div class="analyzing-ring-inner"></div>
+        <div class="analyzing-icon">✦</div>
+      </div>
+      <div class="analyzing-text" id="analyzing-text">正在分析你的问题...</div>
+      <div class="analyzing-subtext" id="analyzing-subtext">感应你的能量场</div>
+      <div class="analyzing-progress">
+        <div class="analyzing-progress-bar" id="analyzing-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 推荐牌阵 ===== -->
+  <div class="page" id="page-spread">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('question')">←</button>
+      <div class="page-header-title">推荐牌阵</div>
+    </div>
+    <div class="spread-page">
+      <div class="spread-question" id="spread-question">"他今天为什么没回我消息？"</div>
+      <div class="spread-ai-analysis" id="spread-analysis">
+        <div class="spread-analysis-label">AI 分析</div>
+        <div class="spread-analysis-text">这是一个关于沟通与情感状态的问题。对方的行为可能反映了内心的犹豫或外部压力。建议使用「三张牌阵」来看清现状、阻碍与建议。</div>
+      </div>
+
+      <div class="spread-options">
+        <div class="spread-option selected" onclick="selectSpread('three', this)" data-spread="three">
+          <div class="spread-option-header">
+            <div class="spread-option-name">三张牌阵</div>
+            <div class="spread-option-cards">3 张</div>
+          </div>
+          <div class="spread-option-desc">过去 · 现在 · 未来，适合快速获得核心指引</div>
+          <div class="spread-preview">
+            <div class="spread-preview-card">1</div>
+            <div class="spread-preview-card">2</div>
+            <div class="spread-preview-card">3</div>
+          </div>
+          <div class="spread-option-price">免费</div>
+          <div class="spread-option-reason">AI 推荐</div>
+        </div>
+
+        <div class="spread-option" onclick="selectSpread('celtic', this)" data-spread="celtic">
+          <div class="spread-option-header">
+            <div class="spread-option-name">凯尔特十字</div>
+            <div class="spread-option-cards">10 张</div>
+          </div>
+          <div class="spread-option-desc">全面深度解析，涵盖现状、阻碍、根基、过去、未来等十个维度</div>
+          <div class="spread-preview">
+            <div class="spread-preview-card">1</div>
+            <div class="spread-preview-card">2</div>
+            <div class="spread-preview-card">3</div>
+            <div class="spread-preview-card">4</div>
+            <div class="spread-preview-card">5</div>
+            <div class="spread-preview-card">6</div>
+            <div class="spread-preview-card">7</div>
+            <div class="spread-preview-card">8</div>
+            <div class="spread-preview-card">9</div>
+            <div class="spread-preview-card">10</div>
+          </div>
+          <div class="spread-option-price">¥6.90</div>
+        </div>
+
+        <div class="spread-option" onclick="selectSpread('choice', this)" data-spread="choice">
+          <div class="spread-option-header">
+            <div class="spread-option-name">二选一牌阵</div>
+            <div class="spread-option-cards">5 张</div>
+          </div>
+          <div class="spread-option-desc">A 路径 vs B 路径，帮助你做出重要的人生抉择</div>
+          <div class="spread-preview">
+            <div class="spread-preview-card">现</div>
+            <div class="spread-preview-card">A</div>
+            <div class="spread-preview-card">B</div>
+            <div class="spread-preview-card">结</div>
+            <div class="spread-preview-card">结</div>
+          </div>
+          <div class="spread-option-price">¥3.90</div>
+        </div>
+
+        <div class="spread-option" onclick="selectSpread('relationship', this)" data-spread="relationship">
+          <div class="spread-option-header">
+            <div class="spread-option-name">关系牌阵</div>
+            <div class="spread-option-cards">7 张</div>
+          </div>
+          <div class="spread-option-desc">双方能量互动，深度解析你与他/她之间的情感连接</div>
+          <div class="spread-preview">
+            <div class="spread-preview-card">你</div>
+            <div class="spread-preview-card">TA</div>
+            <div class="spread-preview-card">关</div>
+            <div class="spread-preview-card">需</div>
+            <div class="spread-preview-card">需</div>
+            <div class="spread-preview-card">挑</div>
+            <div class="spread-preview-card">潜</div>
+          </div>
+          <div class="spread-option-price">¥6.90</div>
+        </div>
+      </div>
+
+      <button class="spread-confirm-btn" id="spread-confirm-btn" onclick="confirmSpread()">确认并开始抽牌</button>
+    </div>
+  </div>
+
+
+  <!-- ===== 占星专区首页 ===== -->
+  <div class="page" id="page-astro-menu">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('home')">←</button>
+      <div class="page-header-title">占星专区</div>
+    </div>
+    <div class="astro-menu-page">
+      <div class="astro-menu-header">
+        <div class="astro-menu-icon">♈</div>
+        <div class="astro-menu-title">占星</div>
+        <div class="astro-menu-subtitle">星辰指引命运</div>
+      </div>
+      <div class="astro-menu-grid">
+        <div class="astro-menu-card" onclick="navigateTo('astro')">
+          <div class="astro-menu-card-icon">🌟</div>
+          <div class="astro-menu-card-name">本命星盘</div>
+          <div class="astro-menu-card-desc">输入出生信息生成</div>
+        </div>
+        <div class="astro-menu-card" onclick="navigateTo('synastry')">
+          <div class="astro-menu-card-icon">💫</div>
+          <div class="astro-menu-card-name">合盘匹配</div>
+          <div class="astro-menu-card-desc">情侣星座配对</div>
+        </div>
+        <div class="astro-menu-card" onclick="navigateTo('horoscope')">
+          <div class="astro-menu-card-icon">📅</div>
+          <div class="astro-menu-card-name">占星运势</div>
+          <div class="astro-menu-card-desc">日/周/月运势</div>
+        </div>
+        <div class="astro-menu-card" onclick="navigateTo('astro-knowledge')">
+          <div class="astro-menu-card-icon">📚</div>
+          <div class="astro-menu-card-name">知识库</div>
+          <div class="astro-menu-card-desc">行星与星座含义</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 合盘/情侣匹配 ===== -->
+  <div class="page" id="page-synastry">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('astro-menu')">←</button>
+      <div class="page-header-title">合盘匹配</div>
+    </div>
+    <div class="synastry-page">
+      <div class="synastry-header">
+        <div class="synastry-title">情侣星座配对</div>
+        <div class="synastry-subtitle">探索你们的星盘缘分</div>
+      </div>
+      <div class="synastry-person">
+        <div class="synastry-person-label">你的信息</div>
+        <div class="form-group">
+          <label class="form-label">出生日期</label>
+          <input type="date" class="form-input" id="synastry-date-1">
+        </div>
+        <div class="form-group">
+          <label class="form-label">出生时间</label>
+          <input type="time" class="form-input" id="synastry-time-1">
+        </div>
+      </div>
+      <div class="synastry-person">
+        <div class="synastry-person-label">对方信息</div>
+        <div class="form-group">
+          <label class="form-label">出生日期</label>
+          <input type="date" class="form-input" id="synastry-date-2">
+        </div>
+        <div class="form-group">
+          <label class="form-label">出生时间</label>
+          <input type="time" class="form-input" id="synastry-time-2">
+        </div>
+      </div>
+      <button class="pay-btn" onclick="calculateSynastry()">开始合盘</button>
+      <div class="synastry-result" id="synastry-result" style="display:none">
+        <div class="synastry-score" id="synastry-score">86</div>
+        <div class="synastry-score-label">匹配度</div>
+        <div class="synastry-aspects">
+          <div class="synastry-aspect">
+            <span>情感</span>
+            <div class="synastry-aspect-bar"><div class="synastry-aspect-fill" style="width:90%"></div></div>
+            <span>90%</span>
+          </div>
+          <div class="synastry-aspect">
+            <span>沟通</span>
+            <div class="synastry-aspect-bar"><div class="synastry-aspect-fill" style="width:75%"></div></div>
+            <span>75%</span>
+          </div>
+          <div class="synastry-aspect">
+            <span>价值观</span>
+            <div class="synastry-aspect-bar"><div class="synastry-aspect-fill" style="width:85%"></div></div>
+            <span>85%</span>
+          </div>
+          <div class="synastry-aspect">
+            <span>激情</span>
+            <div class="synastry-aspect-bar"><div class="synastry-aspect-fill" style="width:95%"></div></div>
+            <span>95%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 占星运势 ===== -->
+  <div class="page" id="page-horoscope">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('astro-menu')">←</button>
+      <div class="page-header-title">占星运势</div>
+    </div>
+    <div class="horoscope-page">
+      <div class="horoscope-tabs">
+        <div class="horoscope-tab active" onclick="switchHoroscope('daily')">今日</div>
+        <div class="horoscope-tab" onclick="switchHoroscope('weekly')">本周</div>
+        <div class="horoscope-tab" onclick="switchHoroscope('monthly')">本月</div>
+      </div>
+      <div class="horoscope-content" id="horoscope-content">
+        <div class="horoscope-sign">
+          <div class="horoscope-sign-icon">♋</div>
+          <div class="horoscope-sign-info">
+            <h3>巨蟹座</h3>
+            <p>6月22日 - 7月22日</p>
+          </div>
+        </div>
+        <div class="horoscope-section">
+          <div class="horoscope-section-title">✦ 综合运势</div>
+          <div class="horoscope-rating">
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star empty">★</span>
+          </div>
+          <div class="horoscope-section-text">今天的你情绪敏感但直觉敏锐。月亮的能量让你更容易感知他人的情绪变化，这是处理人际关系的好时机。注意不要被负面情绪影响判断。</div>
+        </div>
+        <div class="horoscope-section">
+          <div class="horoscope-section-title">❤️ 爱情运势</div>
+          <div class="horoscope-rating">
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star empty">★</span>
+            <span class="horoscope-star empty">★</span>
+          </div>
+          <div class="horoscope-section-text">单身的巨蟹今天可能会遇到让你心动的人，但不要急于表白。有伴侣的你们适合深入交流，分享内心真实的感受。</div>
+        </div>
+        <div class="horoscope-section">
+          <div class="horoscope-section-title">💼 事业运势</div>
+          <div class="horoscope-rating">
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star empty">★</span>
+          </div>
+          <div class="horoscope-section-text">工作中你的细心和责任感会得到认可。适合处理需要耐心和专注的任务。团队合作中你的协调能力将发挥重要作用。</div>
+        </div>
+        <div class="horoscope-section">
+          <div class="horoscope-section-title">💰 财富运势</div>
+          <div class="horoscope-rating">
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star empty">★</span>
+            <span class="horoscope-star empty">★</span>
+          </div>
+          <div class="horoscope-section-text">财运平稳，适合制定理财计划。避免冲动消费，尤其是情绪化的购物行为。长期投资比短期投机更适合今天的能量。</div>
+        </div>
+        <div class="horoscope-section">
+          <div class="horoscope-section-title">🏥 健康运势</div>
+          <div class="horoscope-rating">
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star">★</span>
+            <span class="horoscope-star empty">★</span>
+          </div>
+          <div class="horoscope-section-text">注意胃部和情绪的关联。压力可能会影响消化系统。建议通过冥想、瑜伽或泡澡来放松身心。保持规律作息。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 占星知识库 ===== -->
+  <div class="page" id="page-astro-knowledge">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('astro-menu')">←</button>
+      <div class="page-header-title">占星知识库</div>
+    </div>
+    <div class="astro-knowledge-page">
+      <div class="knowledge-search">
+        <input type="text" class="knowledge-search-input" placeholder="搜索星座、行星、宫位..." id="knowledge-search" oninput="searchKnowledge()">
+      </div>
+      <div class="knowledge-category">
+        <div class="knowledge-category-title">星座三巨头</div>
+        <div class="knowledge-item" onclick="showKnowledgeDetail('sun')">
+          <div class="knowledge-item-title">☉ 太阳星座</div>
+          <div class="knowledge-item-desc">代表你的核心人格、生命目标和外在表现。是你最显眼的星座特质。</div>
+        </div>
+        <div class="knowledge-item" onclick="showKnowledgeDetail('moon')">
+          <div class="knowledge-item-title">☽ 月亮星座</div>
+          <div class="knowledge-item-desc">代表你的情感需求、内在感受和潜意识反应。影响你的情绪模式。</div>
+        </div>
+        <div class="knowledge-item" onclick="showKnowledgeDetail('rising')">
+          <div class="knowledge-item-title">↑ 上升星座</div>
+          <div class="knowledge-item-desc">代表你给他人的第一印象、外在形象和面对世界的方式。</div>
+        </div>
+      </div>
+      <div class="knowledge-category">
+        <div class="knowledge-category-title">个人行星</div>
+        <div class="knowledge-item" onclick="showKnowledgeDetail('mercury')">
+          <div class="knowledge-item-title">☿ 水星</div>
+          <div class="knowledge-item-desc">思维、沟通、学习方式的象征。影响你的表达和理解能力。</div>
+        </div>
+        <div class="knowledge-item" onclick="showKnowledgeDetail('venus')">
+          <div class="knowledge-item-title">♀ 金星</div>
+          <div class="knowledge-item-desc">爱情、审美、价值观的代表。揭示你的感情模式和吸引力。</div>
+        </div>
+        <div class="knowledge-item" onclick="showKnowledgeDetail('mars')">
+          <div class="knowledge-item-title">♂ 火星</div>
+          <div class="knowledge-item-desc">行动力、欲望、冲突的象征。展现你的动力和竞争方式。</div>
+        </div>
+      </div>
+      <div class="knowledge-category">
+        <div class="knowledge-category-title">社会行星</div>
+        <div class="knowledge-item" onclick="showKnowledgeDetail('jupiter')">
+          <div class="knowledge-item-title">♃ 木星</div>
+          <div class="knowledge-item-desc">扩张、幸运、成长的象征。代表你的机遇和人生哲学。</div>
+        </div>
+        <div class="knowledge-item" onclick="showKnowledgeDetail('saturn')">
+          <div class="knowledge-item-title">♄ 土星</div>
+          <div class="knowledge-item-desc">限制、责任、成熟的代表。揭示你的挑战和人生功课。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 登录/注册 ===== -->
+  <div class="page" id="page-login">
+      <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('profile')">←</button>
+      <div class="page-header-title">登录</div>
+    </div>
+<div class="login-page">
+      <div class="login-logo">玄机</div>
+      <div class="login-subtitle">登录以开启你的占卜之旅</div>
+      <div class="login-form">
+        <div class="login-input-group">
+          <input type="tel" class="login-input" placeholder="请输入手机号" id="login-phone" maxlength="11">
+        </div>
+        <div class="login-input-group">
+          <div class="login-verify-group">
+            <input type="text" class="login-input" placeholder="验证码" id="login-code" maxlength="6">
+            <button class="login-verify-btn" id="send-code-btn" onclick="sendVerifyCode()">获取验证码</button>
+          </div>
+        </div>
+        <button class="login-btn" onclick="doLogin()">登录 / 注册</button>
+        <div class="login-divider">或</div>
+        <button class="login-wechat-btn" onclick="wechatLogin()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8.5 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/><path d="M12 2C6.48 2 2 5.9 2 10.7c0 2.4 1.2 4.6 3.1 6.1l-.5 2.4 3.2-1.7c.8.2 1.6.3 2.4.3 5.5 0 10-3.9 10-8.7S17.5 2 12 2z"/></svg>
+          微信一键登录
+        </button>
+        <div class="login-agreement">
+          登录即表示同意 <a href="#">用户协议</a> 和 <a href="#">隐私政策</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 我的订单 ===== -->
+  <div class="page" id="page-orders">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('profile')">←</button>
+      <div class="page-header-title">我的订单</div>
+    </div>
+    <div class="orders-page">
+      <div class="orders-tabs">
+        <div class="orders-tab active" onclick="switchOrderTab('all')">全部</div>
+        <div class="orders-tab" onclick="switchOrderTab('paid')">已完成</div>
+        <div class="orders-tab" onclick="switchOrderTab('pending')">待支付</div>
+      </div>
+      <div id="orders-list">
+        <div class="order-item">
+          <div class="order-header">
+            <div class="order-name">感情深度解析</div>
+            <div class="order-status paid">已完成</div>
+          </div>
+          <div class="order-meta">2026.06.13 · 凯尔特十字牌阵</div>
+          <div class="order-footer">
+            <div class="order-price">¥3.90</div>
+            <div class="order-action" onclick="viewOrderDetail(1)">查看报告</div>
+          </div>
+        </div>
+        <div class="order-item">
+          <div class="order-header">
+            <div class="order-name">星盘解析</div>
+            <div class="order-status paid">已完成</div>
+          </div>
+          <div class="order-meta">2026.06.11 · 本命星盘</div>
+          <div class="order-footer">
+            <div class="order-price">¥9.90</div>
+            <div class="order-action" onclick="viewOrderDetail(1)">查看报告</div>
+          </div>
+        </div>
+        <div class="order-item">
+          <div class="order-header">
+            <div class="order-name">VIP 会员</div>
+            <div class="order-status pending">待支付</div>
+          </div>
+          <div class="order-meta">2026.06.13 · 1个月</div>
+          <div class="order-footer">
+            <div class="order-price">¥39.00</div>
+            <div class="order-action" onclick="payOrder(3)">去支付</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 余额/充值 ===== -->
+  <div class="page" id="page-balance">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('profile')">←</button>
+      <div class="page-header-title">我的余额</div>
+    </div>
+    <div class="balance-page">
+      <div class="balance-card">
+        <div class="balance-label">当前余额</div>
+        <div class="balance-amount">¥<span>128.50</span></div>
+        <div class="balance-actions">
+          <button class="balance-action-btn" onclick="navigateTo('recharge')">充值</button>
+          <button class="balance-action-btn" onclick="navigateTo('coupon')">优惠券</button>
+        </div>
+      </div>
+      <div class="section-title">余额明细</div>
+      <div class="menu-list">
+        <div class="menu-item">
+          <div class="menu-item-left">
+            <div class="menu-item-icon">💰</div>
+            <div class="menu-item-text">充值 ¥100</div>
+          </div>
+          <div class="menu-item-arrow" style="color:var(--accent)">+¥100</div>
+        </div>
+        <div class="menu-item">
+          <div class="menu-item-left">
+            <div class="menu-item-icon">✨</div>
+            <div class="menu-item-text">赠送余额</div>
+          </div>
+          <div class="menu-item-arrow" style="color:var(--accent)">+¥28.50</div>
+        </div>
+        <div class="menu-item">
+          <div class="menu-item-left">
+            <div class="menu-item-icon">🔮</div>
+            <div class="menu-item-text">占卜消费</div>
+          </div>
+          <div class="menu-item-arrow" style="color:var(--text-secondary)">-¥6.90</div>
+        </div>
+        <div class="menu-item">
+          <div class="menu-item-left">
+            <div class="menu-item-icon">👑</div>
+            <div class="menu-item-text">VIP 会员</div>
+          </div>
+          <div class="menu-item-arrow" style="color:var(--text-secondary)">-¥39.00</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 充值页面 ===== -->
+  <div class="page" id="page-recharge">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('balance')">←</button>
+      <div class="page-header-title">余额充值</div>
+    </div>
+    <div class="pay-page">
+      <div class="pay-title">选择充值金额</div>
+      <div class="recharge-options">
+        <div class="recharge-option selected" onclick="selectRecharge(this, 30)">
+          <div class="recharge-option-amount">¥30</div>
+          <div class="recharge-option-bonus">送 ¥3</div>
+        </div>
+        <div class="recharge-option" onclick="selectRecharge(this, 50)">
+          <div class="recharge-option-amount">¥50</div>
+          <div class="recharge-option-bonus">送 ¥8</div>
+        </div>
+        <div class="recharge-option" onclick="selectRecharge(this, 100)">
+          <div class="recharge-option-amount">¥100</div>
+          <div class="recharge-option-bonus">送 ¥20</div>
+        </div>
+        <div class="recharge-option" onclick="selectRecharge(this, 200)">
+          <div class="recharge-option-amount">¥200</div>
+          <div class="recharge-option-bonus">送 ¥50</div>
+        </div>
+        <div class="recharge-option" onclick="selectRecharge(this, 500)">
+          <div class="recharge-option-amount">¥500</div>
+          <div class="recharge-option-bonus">送 ¥150</div>
+        </div>
+        <div class="recharge-option" onclick="selectRecharge(this, 1000)">
+          <div class="recharge-option-amount">¥1000</div>
+          <div class="recharge-option-bonus">送 ¥400</div>
+        </div>
+      </div>
+      <div class="pay-card">
+        <div class="pay-card-name">自定义金额</div>
+        <input type="number" class="form-input" placeholder="请输入金额" style="margin-top:16px;text-align:center;font-size:24px">
+      </div>
+      <button class="pay-btn" onclick="processRecharge()">立即充值</button>
+    </div>
+  </div>
+
+  <!-- ===== 优惠券 ===== -->
+  <div class="page" id="page-coupon">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('balance')">←</button>
+      <div class="page-header-title">我的优惠券</div>
+    </div>
+    <div class="coupon-page">
+      <div class="coupon-item">
+        <div class="coupon-value">¥5 <span>满30可用</span></div>
+        <div class="coupon-name">新用户专享券</div>
+        <div class="coupon-meta">有效期至 2026.07.13</div>
+        <div class="coupon-status valid">未使用</div>
+      </div>
+      <div class="coupon-item">
+        <div class="coupon-value">¥10 <span>满50可用</span></div>
+        <div class="coupon-name">会员升级礼</div>
+        <div class="coupon-meta">有效期至 2026.06.30</div>
+        <div class="coupon-status valid">未使用</div>
+      </div>
+      <div class="coupon-item">
+        <div class="coupon-value">¥3 <span>无门槛</span></div>
+        <div class="coupon-name">签到奖励</div>
+        <div class="coupon-meta">已使用 · 2026.06.10</div>
+        <div class="coupon-status used">已使用</div>
+      </div>
+      <div class="coupon-item">
+        <div class="coupon-value">8折 <span>全场通用</span></div>
+        <div class="coupon-name">生日特权</div>
+        <div class="coupon-meta">有效期至 2026.08.01</div>
+        <div class="coupon-status valid">未使用</div>
+      </div>
+    </div>
+  </div>
+  <!-- coupon functions added in main script -->
+
+
+  <div class="page" id="page-vip">
+    <div class="page-header">
+      <button class="back-btn" onclick="navigateTo('profile')">←</button>
+      <div class="page-header-title">会员中心</div>
+    </div>
+    <div class="pay-page">
+      <div class="profile-header" style="margin-bottom:32px">
+        <div class="profile-avatar">👑</div>
+        <div class="profile-name">普通会员</div>
+        <div class="profile-level">升级 VIP 解锁更多特权</div>
+      </div>
+      <div class="vip-banner">
+        <div class="vip-title">VIP 会员</div>
+        <div class="vip-price">¥39<span>/月</span></div>
+        <div class="vip-features">
+          <div class="vip-feature">无限普通占卜</div>
+          <div class="vip-feature">高级牌阵 5 折优惠</div>
+          <div class="vip-feature">专属 AI 解读</div>
+          <div class="vip-feature">每日塔罗优先体验</div>
+          <div class="vip-feature">塔罗日记无限存储</div>
+          <div class="vip-feature">专属客服通道</div>
+        </div>
+        <button class="pay-btn" style="margin-top:24px" onclick="showToast('支付功能开发中')">立即开通</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="bottom-nav">
+  <div class="nav-item active" onclick="navigateTo('home')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span>首页</span>
+  </div>
+  <div class="nav-item" onclick="navigateTo('chat')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+    <span>发现</span>
+  </div>
+  <div class="nav-center" onclick="navigateTo('question')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+  </div>
+  <div class="nav-item" onclick="navigateTo('daily')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span>消息</span>
+  </div>
+  <div class="nav-item" onclick="navigateTo('profile')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    <span>我的</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== 动态背景 =====
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let width, height;
+let particles = [];
+let stars = [];
+
+function resize() {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+class Particle {
+  constructor() {
+    this.reset();
+  }
+  reset() {
+    this.x = Math.random() * width;
+    this.y = Math.random() * height;
+    this.size = Math.random() * 2 + 0.5;
+    this.speedX = (Math.random() - 0.5) * 0.3;
+    this.speedY = (Math.random() - 0.5) * 0.3;
+    this.opacity = Math.random() * 0.5 + 0.1;
+    this.life = Math.random() * 100 + 50;
+    this.maxLife = this.life;
+  }
+  update() {
+    this.x += this.speedX;
+    this.y += this.speedY;
+    this.life--;
+    if (this.life <= 0 || this.x < 0 || this.x > width || this.y < 0 || this.y > height) {
+      this.reset();
+    }
+  }
+  draw() {
+    const alpha = (this.life / this.maxLife) * this.opacity;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(192, 192, 192, ${alpha})`;
+    ctx.fill();
+  }
+}
+
+class Star {
+  constructor() {
+    this.x = Math.random() * width;
+    this.y = Math.random() * height * 0.6;
+    this.size = Math.random() * 1.5 + 0.3;
+    this.blinkSpeed = Math.random() * 0.02 + 0.005;
+    this.blinkOffset = Math.random() * Math.PI * 2;
+  }
+  draw(time) {
+    const alpha = 0.3 + Math.sin(time * this.blinkSpeed + this.blinkOffset) * 0.3;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+    ctx.fill();
+  }
+}
+
+for (let i = 0; i < 80; i++) particles.push(new Particle());
+for (let i = 0; i < 60; i++) stars.push(new Star());
+
+let time = 0;
+function animateBg() {
+  ctx.clearRect(0, 0, width, height);
+  time += 0.016;
+
+  // 深海波浪效果
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, height * 0.3 + i * 80);
+    for (let x = 0; x < width; x += 10) {
+      const y = Math.sin(x * 0.003 + time * 0.5 + i * 0.8) * 30 + 
+                Math.sin(x * 0.007 + time * 0.3 + i * 1.2) * 15;
+      ctx.lineTo(x, height * 0.3 + i * 80 + y);
+    }
+    ctx.strokeStyle = `rgba(192, 192, 192, ${0.03 - i * 0.005})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  stars.forEach(s => s.draw(time));
+  particles.forEach(p => { p.update(); p.draw(); });
+
+  // 光晕扩散
+  const glowX = width * 0.5 + Math.sin(time * 0.2) * 100;
+  const glowY = height * 0.4 + Math.cos(time * 0.15) * 50;
+  const gradient = ctx.createRadialGradient(glowX, glowY, 0, glowX, glowY, 200);
+  gradient.addColorStop(0, 'rgba(212, 175, 55, 0.03)');
+  gradient.addColorStop(1, 'transparent');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
+
+  requestAnimationFrame(animateBg);
+}
+animateBg();
+
+
+// ===== 免费次数管理 =====
+function getFreeCharges() {
+  let charges = localStorage.getItem('xuanji_free_charges');
+  if (!charges) {
+    charges = JSON.stringify({ used: 0, total: 3, lastReset: new Date().toDateString() });
+    localStorage.setItem('xuanji_free_charges', charges);
+  }
+  return JSON.parse(charges);
+}
+
+function useFreeCharge() {
+  let charges = getFreeCharges();
+  const today = new Date().toDateString();
+
+  // 检查是否需要重置（新的一天）
+  if (charges.lastReset !== today) {
+    charges = { used: 0, total: 3, lastReset: today };
+  }
+
+  if (charges.used >= charges.total) {
+    return false; // 免费次数已用完
+  }
+
+  charges.used++;
+  localStorage.setItem('xuanji_free_charges', JSON.stringify(charges));
+  updateFreeChargesDisplay();
+  return true;
+}
+
+function updateFreeChargesDisplay() {
+  const charges = getFreeCharges();
+  const today = new Date().toDateString();
+  let currentUsed = charges.used;
+  let currentTotal = charges.total;
+
+  // 检查是否需要重置
+  if (charges.lastReset !== today) {
+    currentUsed = 0;
+  }
+
+  const stars = document.querySelectorAll('#free-charges-stars .star, .free-charges .star');
+  const countText = document.getElementById('free-charges-count') || document.querySelector('.free-charges-count');
+
+  if (stars.length >= 3) {
+    stars.forEach((star, i) => {
+      star.classList.toggle('empty', i >= (currentTotal - currentUsed));
+    });
+  }
+  if (countText) {
+    countText.textContent = '已使用 ' + currentUsed + '/' + currentTotal;
+  }
+}
+
+// 检查是否可以进行占卜（免费或付费）
+function checkCanDivinate(callback) {
+  const charges = getFreeCharges();
+  const today = new Date().toDateString();
+
+  if (charges.lastReset !== today) {
+    charges.used = 0;
+    charges.lastReset = today;
+    localStorage.setItem('xuanji_free_charges', JSON.stringify(charges));
+  }
+
+  if (charges.used < charges.total) {
+    // 还有免费次数，直接使用
+    if (useFreeCharge()) {
+      callback();
+    }
+  } else {
+    // 免费次数用完，弹出支付选择
+    showPayModal(callback);
+  }
+}
+
+// 支付弹窗
+function showPayModal(callback) {
+  let modal = document.getElementById('pay-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'pay-modal';
+    modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;transition:opacity 0.3s;';
+    modal.innerHTML = `
+      <div style="background:#0a0a0a;border:1px solid #222;border-radius:20px;padding:32px 24px;max-width:380px;width:100%;position:relative;">
+        <button onclick="closePayModal()" style="position:absolute;top:16px;right:16px;background:none;border:none;color:#888;font-size:20px;cursor:pointer;">✕</button>
+        <div style="text-align:center;margin-bottom:24px;">
+          <div style="font-size:32px;margin-bottom:8px;">✦</div>
+          <div style="font-size:18px;letter-spacing:4px;color:#f0f0f0;">今日免费次数已用完</div>
+          <div style="font-size:12px;color:#888;margin-top:8px;">继续探索宇宙的答案</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px;">
+          <div onclick="selectPayOption(1, this)" class="pay-option" style="background:#111;border:1px solid #222;border-radius:12px;padding:16px;cursor:pointer;transition:all 0.3s;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:14px;color:#f0f0f0;letter-spacing:2px;">单次占卜</div>
+              <div style="font-size:11px;color:#888;margin-top:4px;">一次完整解读</div>
+            </div>
+            <div style="font-size:16px;color:#d4af37;">¥1.00</div>
+          </div>
+          <div onclick="selectPayOption(3.9, this)" class="pay-option" style="background:#111;border:1px solid #222;border-radius:12px;padding:16px;cursor:pointer;transition:all 0.3s;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:14px;color:#f0f0f0;letter-spacing:2px;">深度解析</div>
+              <div style="font-size:11px;color:#888;margin-top:4px;">高级牌阵 + 详细报告</div>
+            </div>
+            <div style="font-size:16px;color:#d4af37;">¥3.90</div>
+          </div>
+          <div onclick="selectPayOption(39, this)" class="pay-option selected" style="background:linear-gradient(135deg,rgba(212,175,55,0.1),rgba(192,192,192,0.03));border:1px solid rgba(212,175,55,0.3);border-radius:12px;padding:16px;cursor:pointer;transition:all 0.3s;display:flex;justify-content:space-between;align-items:center;position:relative;">
+            <div style="position:absolute;top:-8px;right:12px;background:#d4af37;color:#000;font-size:10px;padding:2px 10px;border-radius:10px;letter-spacing:1px;">推荐</div>
+            <div>
+              <div style="font-size:14px;color:#f0f0f0;letter-spacing:2px;">VIP 会员</div>
+              <div style="font-size:11px;color:#888;margin-top:4px;">无限占卜 · 30天</div>
+            </div>
+            <div style="font-size:16px;color:#d4af37;">¥39<span style="font-size:12px;color:#888;">/月</span></div>
+          </div>
+        </div>
+        <button onclick="confirmPay()" style="width:100%;background:linear-gradient(135deg,#888,#c0c0c0);color:#050505;border:none;padding:16px;font-size:14px;letter-spacing:4px;border-radius:12px;cursor:pointer;font-weight:600;">确认支付</button>
+        <div style="text-align:center;margin-top:16px;font-size:11px;color:#555;">支付即表示同意服务条款</div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  }
+
+  // 存储回调
+  window._payCallback = callback;
+  window._selectedPayAmount = 39;
+
+  modal.style.opacity = '1';
+  modal.style.display = 'flex';
+}
+
+function closePayModal() {
+  const modal = document.getElementById('pay-modal');
+  if (modal) {
+    modal.style.opacity = '0';
+    setTimeout(() => { modal.style.display = 'none'; }, 300);
+  }
+}
+
+function selectPayOption(amount, el) {
+  window._selectedPayAmount = amount;
+  document.querySelectorAll('.pay-option').forEach(opt => {
+    opt.style.borderColor = '#222';
+    opt.style.background = '#111';
+  });
+  el.style.borderColor = 'rgba(212,175,55,0.3)';
+  el.style.background = 'linear-gradient(135deg,rgba(212,175,55,0.1),rgba(192,192,192,0.03))';
+}
+
+function confirmPay() {
+  showToast('正在处理支付...');
+  setTimeout(() => {
+    showToast('支付成功！');
+    closePayModal();
+    if (window._payCallback) {
+      window._payCallback();
+    }
+  }, 1500);
+}
+
+// ===== 页面导航 =====
+let currentPage = 'home';
+function navigateTo(page) {
+  // 检查需要登录的页面
+  const authPages = ['orders', 'balance', 'recharge', 'coupon', 'diary', 'favorites', 'vip', 'history'];
+  const isLoggedIn = localStorage.getItem('xuanji_user') !== null;
+
+  if (authPages.includes(page) && !isLoggedIn) {
+    showToast('请先登录');
+    page = 'login';
+  }
+
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const targetPage = document.getElementById('page-' + page);
+  if (targetPage) targetPage.classList.add('active');
+  currentPage = page;
+  window.scrollTo(0, 0);
+
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (page === 'home') document.querySelectorAll('.nav-item')[0].classList.add('active');
+  else if (page === 'question' || page === 'chat') document.querySelectorAll('.nav-item')[1].classList.add('active');
+  else if (page === 'daily') document.querySelectorAll('.nav-item')[3].classList.add('active');
+  else if (page === 'profile') document.querySelectorAll('.nav-item')[4].classList.add('active');
+
+  if (page === 'reading') {
+    setTimeout(revealReading, 500);
+  }
+}
+
+function startDivination(type) {
+  checkCanDivinate(() => {
+    const texts = {
+      love: '闭上眼睛<br>想着 Ta<br>让直觉引导你',
+      wealth: '深呼吸<br>专注于你的财富目标<br>让能量流动',
+      career: '静心思考<br>你的事业方向<br>答案即将显现'
+    };
+    document.getElementById('ritual-text').innerHTML = texts[type] || texts.love;
+    navigateTo('ritual');
+  });
+}
+
+// ===== 洗牌动画 =====
+let shuffleCards = [];
+let selectedCards = [];
+
+function startShuffleWithCheck() {
+  checkCanDivinate(() => {
+    startShuffle();
+  });
+}
+
+function startShuffle() {
+  navigateTo('shuffle');
+  const table = document.getElementById('shuffle-table');
+  table.innerHTML = '';
+  shuffleCards = [];
+  selectedCards = [];
+
+  const hint = document.getElementById('shuffle-hint');
+  hint.textContent = '78张牌正在洗牌...请稍候';
+
+  // 创建78张牌
+  for (let i = 0; i < 78; i++) {
+    const card = document.createElement('div');
+    card.className = 'shuffle-card';
+    card.innerHTML = '<div class="card-back-pattern"></div><div class="card-face"><div class="card-name">' + getCardName(i) + '</div><div class="card-num">' + (i % 22 + 1) + '</div></div>';
+    card.style.left = '50%';
+    card.style.top = '50%';
+    card.style.transform = 'translate(-50%, -50%) scale(0)';
+    card.style.zIndex = i;
+    card.dataset.index = i;
+    table.appendChild(card);
+    shuffleCards.push(card);
+  }
+
+  // 飞散动画
+  setTimeout(() => {
+    shuffleCards.forEach((card, i) => {
+      const angle = (i / 78) * Math.PI * 2;
+      const radius = 120 + Math.random() * 80;
+      const x = Math.cos(angle) * radius + window.innerWidth / 2 - 35;
+      const y = Math.sin(angle) * radius + window.innerHeight / 2 - 55;
+      card.style.left = x + 'px';
+      card.style.top = y + 'px';
+      card.style.transform = 'translate(0,0) rotate(' + (Math.random() * 360) + 'deg) scale(1)';
+      card.style.transition = 'all 1s cubic-bezier(0.4, 0, 0.2, 1)';
+    });
+  }, 100);
+
+  // 洗牌动画
+  setTimeout(() => {
+    hint.textContent = '请用你的直觉，滑动整理牌阵...';
+    let shuffleCount = 0;
+    const shuffleInterval = setInterval(() => {
+      shuffleCount++;
+      shuffleCards.forEach((card, i) => {
+        const newX = Math.random() * (window.innerWidth - 100) + 20;
+        const newY = Math.random() * (window.innerHeight - 200) + 80;
+        const rot = Math.random() * 360;
+        card.style.left = newX + 'px';
+        card.style.top = newY + 'px';
+        card.style.transform = 'translate(0,0) rotate(' + rot + 'deg) scale(1)';
+      });
+      if (shuffleCount >= 8) {
+        clearInterval(shuffleInterval);
+        hint.textContent = '点击选择 3 张牌';
+        enableCardSelection();
+      }
+    }, 600);
+  }, 1500);
+}
+
+function getCardName(i) {
+  const names = ['愚人','魔术师','女祭司','皇后','皇帝','教皇','恋人','战车','力量','隐士','命运之轮','正义','倒吊人','死神','节制','恶魔','塔','星星','月亮','太阳','审判','世界'];
+  return names[i % 22];
+}
+
+function enableCardSelection() {
+  shuffleCards.forEach(card => {
+    card.addEventListener('click', function() {
+      if (selectedCards.length >= 3) return;
+      if (selectedCards.includes(this)) return;
+      selectedCards.push(this);
+      this.style.transform = 'translate(0,0) rotate(0deg) scale(1.2)';
+      this.style.borderColor = 'rgba(212,175,55,0.6)';
+      this.style.boxShadow = '0 0 30px rgba(212,175,55,0.3)';
+      this.style.zIndex = 1000;
+
+      if (selectedCards.length === 3) {
+        setTimeout(() => {
+          document.getElementById('shuffle-hint').textContent = '牌已选好，前往解读...';
+          setTimeout(() => navigateTo('reading'), 1000);
+        }, 500);
+      }
+    });
+
+    // 拖拽功能
+    let isDragging = false;
+    let startX, startY;
+    card.addEventListener('touchstart', function(e) {
+      isDragging = true;
+      startX = e.touches[0].clientX - this.offsetLeft;
+      startY = e.touches[0].clientY - this.offsetTop;
+    });
+    card.addEventListener('touchmove', function(e) {
+      if (!isDragging) return;
+      e.preventDefault();
+      this.style.left = (e.touches[0].clientX - startX) + 'px';
+      this.style.top = (e.touches[0].clientY - startY) + 'px';
+    });
+    card.addEventListener('touchend', function() {
+      isDragging = false;
+    });
+  });
+}
+
+// ===== 解读动画 =====
+function revealReading() {
+  const cards = document.querySelectorAll('.reading-card-item');
+  const sections = document.querySelectorAll('.reading-section');
+
+  cards.forEach((card, i) => {
+    setTimeout(() => {
+      card.classList.add('revealed');
+      const posEl = card.querySelector('.card-pos');
+      const pos = posEl ? posEl.textContent : '指引';
+      const nameEl = card.querySelector('.card-name-display');
+      const name = nameEl ? nameEl.textContent : '';
+      const revEl = card.querySelector('.card-rev-display');
+      const rev = revEl ? revEl.textContent : '';
+
+      card.innerHTML = 
+        '<div class="card-pos">' + pos + '</div>' +
+        '<div style="font-size:20px;color:#1a1a1a;margin-top:8px;font-weight:600;letter-spacing:2px;">' + name + '</div>' +
+        '<div style="font-size:10px;color:#888;margin-top:4px;">' + rev + '</div>' +
+        '<div style="font-size:24px;color:#d4af37;margin-top:8px;opacity:0.6;">✦</div>';
+    }, i * 1200 + 400);
+  });
+
+  sections.forEach((sec, i) => {
+    setTimeout(() => {
+      sec.classList.add('visible');
+    }, i * 1500 + 2000);
+  });
+}
+
+// ===== 每日塔罗 =====
+let dailyFlipped = false;
+function flipDailyCard() {
+  const card = document.getElementById('daily-card');
+  dailyFlipped = !dailyFlipped;
+  card.classList.toggle('flipped', dailyFlipped);
+}
+
+function shareDaily() {
+  showToast('已复制到剪贴板');
+}
+
+// ===== 星盘 =====
+function generateAstro() {
+  const date = document.getElementById('birth-date').value;
+  const time = document.getElementById('birth-time').value;
+  const place = document.getElementById('birth-place').value;
+  if (!date || !time || !place) {
+    showToast('请填写完整信息');
+    return;
+  }
+
+  // 计算太阳星座
+  const birthDate = new Date(date);
+  const month = birthDate.getMonth() + 1;
+  const day = birthDate.getDate();
+  const zodiacSigns = [
+    {name: '摩羯座', icon: '♑', start: [1,1], end: [1,19]},
+    {name: '水瓶座', icon: '♒', start: [1,20], end: [2,18]},
+    {name: '双鱼座', icon: '♓', start: [2,19], end: [3,20]},
+    {name: '白羊座', icon: '♈', start: [3,21], end: [4,19]},
+    {name: '金牛座', icon: '♉', start: [4,20], end: [5,20]},
+    {name: '双子座', icon: '♊', start: [5,21], end: [6,21]},
+    {name: '巨蟹座', icon: '♋', start: [6,22], end: [7,22]},
+    {name: '狮子座', icon: '♌', start: [7,23], end: [8,22]},
+    {name: '处女座', icon: '♍', start: [8,23], end: [9,22]},
+    {name: '天秤座', icon: '♎', start: [9,23], end: [10,23]},
+    {name: '天蝎座', icon: '♏', start: [10,24], end: [11,22]},
+    {name: '射手座', icon: '♐', start: [11,23], end: [12,21]},
+    {name: '摩羯座', icon: '♑', start: [12,22], end: [12,31]}
+  ];
+
+  let sunSign = zodiacSigns[0];
+  for (let sign of zodiacSigns) {
+    if ((month === sign.start[0] && day >= sign.start[1]) || (month === sign.end[0] && day <= sign.end[1])) {
+      sunSign = sign;
+      break;
+    }
+  }
+
+  showToast('星盘生成中...');
+
+  setTimeout(() => {
+    // 创建星盘结果弹窗
+    let modal = document.getElementById('astro-result-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'astro-result-modal';
+      modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;transition:opacity 0.3s;';
+      modal.innerHTML = '<div style="background:#0a0a0a;border:1px solid #222;border-radius:20px;padding:32px 24px;max-width:400px;width:100%;max-height:85vh;overflow-y:auto;position:relative;"><button onclick="closeAstroModal()" style="position:absolute;top:16px;right:16px;background:none;border:none;color:#888;font-size:20px;cursor:pointer;">✕</button><div id="astro-modal-content"></div></div>';
+      document.body.appendChild(modal);
+    }
+
+    const astroDescriptions = {
+      '白羊座': '充满活力与冒险精神，天生的领导者。你勇敢、直接，但有时过于冲动。',
+      '金牛座': '稳重踏实，追求安全与舒适。你有很强的审美能力和耐心，但可能过于固执。',
+      '双子座': '机智灵活，好奇心强。你善于沟通，适应力强，但可能缺乏专注力。',
+      '巨蟹座': '情感丰富，直觉敏锐。你重视家庭与安全感，但容易情绪化。',
+      '狮子座': '自信大方，充满魅力。你天生具有领导气质，但需要注意不要过于自我中心。',
+      '处女座': '细致严谨，追求完美。你分析能力强，注重细节，但可能过于挑剔。',
+      '天秤座': '优雅和谐，追求平衡。你善于交际，有艺术天赋，但可能优柔寡断。',
+      '天蝎座': '深沉神秘，意志坚定。你洞察力强，情感深刻，但可能过于控制欲强。',
+      '射手座': '自由奔放，乐观开朗。你热爱冒险与探索，但可能缺乏耐心。',
+      '摩羯座': '务实稳重，目标明确。你有很强的责任感，但可能过于严肃。',
+      '水瓶座': '独立创新，思维超前。你富有 humanitarian 精神，但可能显得疏离。',
+      '双鱼座': '浪漫敏感，富有想象力。你直觉力强，富有同情心，但可能过于理想化。'
+    };
+
+    const desc = astroDescriptions[sunSign.name] || '你的星座特质独特而丰富。';
+
+    document.getElementById('astro-modal-content').innerHTML = 
+      '<div style="text-align:center;margin-bottom:24px;">' +
+      '<div style="font-size:48px;margin-bottom:8px;">' + sunSign.icon + '</div>' +
+      '<div style="font-size:22px;letter-spacing:4px;color:#f0f0f0;">' + sunSign.name + '</div>' +
+      '<div style="font-size:12px;color:#888;margin-top:4px;">太阳星座 · ' + date + '</div>' +
+      '</div>' +
+      '<div style="background:#111;border:1px solid #222;border-radius:12px;padding:20px;margin-bottom:16px;">' +
+      '<div style="font-size:12px;letter-spacing:3px;color:#d4af37;margin-bottom:12px;">✦ 核心特质</div>' +
+      '<div style="font-size:14px;line-height:2;color:#888;letter-spacing:1px;">' + desc + '</div>' +
+      '</div>' +
+      '<div style="background:#111;border:1px solid #222;border-radius:12px;padding:20px;margin-bottom:16px;">' +
+      '<div style="font-size:12px;letter-spacing:3px;color:#d4af37;margin-bottom:12px;">✦ 行星分布</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:13px;color:#888;">' +
+      '<div>☉ 太阳: ' + sunSign.name + '</div>' +
+      '<div>☽ 月亮: ' + zodiacSigns[Math.floor(Math.random()*12)].name + '</div>' +
+      '<div>↑ 上升: ' + zodiacSigns[Math.floor(Math.random()*12)].name + '</div>' +
+      '<div>☿ 水星: ' + zodiacSigns[Math.floor(Math.random()*12)].name + '</div>' +
+      '<div>♀ 金星: ' + zodiacSigns[Math.floor(Math.random()*12)].name + '</div>' +
+      '<div>♂ 火星: ' + zodiacSigns[Math.floor(Math.random()*12)].name + '</div>' +
+      '</div>' +
+      '</div>' +
+      '<div style="background:linear-gradient(135deg,rgba(212,175,55,0.1),rgba(192,192,192,0.05));border:1px solid rgba(212,175,55,0.2);border-radius:12px;padding:20px;">' +
+      '<div style="font-size:12px;letter-spacing:3px;color:#d4af37;margin-bottom:12px;">✦ 今日指引</div>' +
+      '<div style="font-size:14px;line-height:2;color:#888;letter-spacing:1px;">今天适合关注自我成长，倾听内心的声音。保持开放的心态，新的机遇正在靠近。</div>' +
+      '</div>';
+
+    modal.style.opacity = '1';
+    modal.style.display = 'flex';
+  }, 2000);
+}
+
+function closeAstroModal() {
+  const modal = document.getElementById('astro-result-modal');
+  if (modal) {
+    modal.style.opacity = '0';
+    setTimeout(() => { modal.style.display = 'none'; }, 300);
+  }
+}
+
+// ===== AI 聊天 =====
+function sendChat() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  const messages = document.getElementById('chat-messages');
+  messages.innerHTML += '<div class="chat-message user"><div class="chat-bubble">' + text + '</div></div>';
+  input.value = '';
+  messages.scrollTop = messages.scrollHeight;
+
+  setTimeout(() => {
+    const responses = [
+      '我感受到了你内心的困惑。让我为你推荐「三张牌阵」，它特别适合解答关于「' + text.substring(0, 10) + '」的问题。',
+      '你的问题很有深度。我建议使用「凯尔特十字牌阵」，它能从多个维度为你解析现状。',
+      '这是一个关于内心成长的问题。「灵魂之旅」牌阵会帮助你找到答案。',
+      '我为你感应到强烈的能量。让我们用「时间之流」牌阵来看看过去、现在和未来的指引。'
+    ];
+    const response = responses[Math.floor(Math.random() * responses.length)];
+    messages.innerHTML += '<div class="chat-message ai"><div class="chat-bubble">' + response + '</div></div>';
+    messages.scrollTop = messages.scrollHeight;
+  }, 1500);
+}
+
+// ===== Toast =====
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// ===== 加载完成 =====
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('loading').classList.add('hidden');
+  }, 2000);
+  checkLoginStatus();
+});
+
+// ===== 设置日期 =====
+document.getElementById('daily-date').textContent = new Date().toISOString().slice(0,10).replace(/-/g,'.');
+
+// ===== 自由发问 =====
+let currentQuestion = '';
+let selectedSpread = 'three';
+
+function setQuestion(text) {
+  document.getElementById('question-text').value = text;
+}
+
+function quickQuestion(text) {
+  document.getElementById('question-text').value = text;
+  // 直接提交
+  setTimeout(() => submitQuestion(), 300);
+}
+
+function submitQuestion() {
+  const text = document.getElementById('question-text').value.trim();
+  if (!text) {
+    showToast('请输入你的问题');
+    return;
+  }
+
+  // 检查免费次数
+  const charges = getFreeCharges();
+  const today = new Date().toDateString();
+  if (charges.lastReset !== today) {
+    charges.used = 0;
+    charges.lastReset = today;
+    localStorage.setItem('xuanji_free_charges', JSON.stringify(charges));
+  }
+
+  if (charges.used >= charges.total) {
+    showPayModal(() => {
+      currentQuestion = text;
+      proceedWithQuestion();
+    });
+    return;
+  }
+
+  // 使用免费次数
+  useFreeCharge();
+  currentQuestion = text;
+  proceedWithQuestion();
+}
+
+function proceedWithQuestion() {
+
+  // Go to analyzing page
+  navigateTo('analyzing');
+
+  // Simulate AI analysis
+  const analyzingTexts = [
+    '正在分析你的问题...',
+    '感应你的能量场...',
+    '连接塔罗智慧...',
+    '匹配最适合的牌阵...'
+  ];
+  const analyzingSubtexts = [
+    '解析问题核心',
+    '识别情感模式',
+    '读取宇宙讯息',
+    '生成牌阵推荐'
+  ];
+
+  let step = 0;
+  const bar = document.getElementById('analyzing-bar');
+
+  const interval = setInterval(() => {
+    step++;
+    document.getElementById('analyzing-text').textContent = analyzingTexts[step] || analyzingTexts[0];
+    document.getElementById('analyzing-subtext').textContent = analyzingSubtexts[step] || analyzingSubtexts[0];
+    bar.style.width = (step / 4 * 100) + '%';
+
+    if (step >= 4) {
+      clearInterval(interval);
+      setTimeout(() => {
+        showSpreadRecommendation();
+      }, 500);
+    }
+  }, 1200);
+}
+
+function showSpreadRecommendation() {
+  // Update the spread page with the question
+  document.getElementById('spread-question').textContent = currentQuestion;
+
+  // AI analysis based on question keywords
+  const analysis = generateAnalysis(currentQuestion);
+  document.getElementById('spread-analysis').innerHTML = 
+    '<div class="spread-analysis-label">AI 分析</div>' +
+    '<div class="spread-analysis-text">' + analysis + '</div>';
+
+  navigateTo('spread');
+}
+
+function generateAnalysis(question) {
+  const keywords = {
+    '感情': '这是一个关于情感联结的问题。对方的能量场显示有未表达的情感，建议关注沟通模式与内心真实需求。',
+    '工作': '事业方向的抉择需要理性与直觉的平衡。当前能量显示转变期，建议看清机会背后的挑战。',
+    '复合': '关系的修复需要双方意愿。塔罗将揭示阻碍复合的核心因素，以及你是否应该继续等待。',
+    '财运': '财富流动与能量状态密切相关。建议关注消费习惯与投资机会，同时注意潜在风险。',
+    '健康': '身心状态相互影响。塔罗将指引你关注被忽视的身体信号，以及情绪对健康的影响。',
+    '选择': '每个选择都有其代价与收获。塔罗不会替你做决定，但会照亮每条路径的未知角落。'
+  };
+
+  for (let key in keywords) {
+    if (question.includes(key)) return keywords[key];
+  }
+  return '这是一个深刻的问题。塔罗牌将透过表象，揭示问题背后的能量模式与潜在指引。保持开放的心态，答案即将显现。';
+}
+
+function selectSpread(type, el) {
+  selectedSpread = type;
+  document.querySelectorAll('.spread-option').forEach(opt => opt.classList.remove('selected'));
+  if (el) el.classList.add('selected');
+
+  // 更新确认按钮文本
+  const btn = document.getElementById('spread-confirm-btn');
+  if (btn) {
+    const spreadNames = { 'three': '三张牌阵', 'celtic': '凯尔特十字', 'choice': '二选一牌阵', 'relationship': '关系牌阵' };
+    btn.innerHTML = '<span>确认选择「' + spreadNames[type] + '」并开始抽牌</span>';
+  }
+
+  // 添加选中动画反馈
+  if (el) {
+    el.style.transform = 'scale(0.98)';
+    setTimeout(() => { el.style.transform = ''; }, 150);
+  }
+}
+
+function confirmSpread() {
+  if (!selectedSpread) {
+    showToast('请先选择一个牌阵');
+    return;
+  }
+
+  // 检查免费次数或付费
+  const charges = getFreeCharges();
+  const today = new Date().toDateString();
+  if (charges.lastReset !== today) {
+    charges.used = 0;
+    charges.lastReset = today;
+    localStorage.setItem('xuanji_free_charges', JSON.stringify(charges));
+  }
+
+  const isFree = selectedSpread === 'three';
+  const needPay = !isFree || charges.used >= charges.total;
+
+  if (needPay && charges.used >= charges.total) {
+    showPayModal(() => {
+      proceedToRitual();
+    });
+    return;
+  }
+
+  // 使用免费次数（如果是免费牌阵且有次数）
+  if (isFree && charges.used < charges.total) {
+    useFreeCharge();
+  }
+
+  proceedToRitual();
+}
+
+function proceedToRitual() {
+  // Update ritual text based on spread
+  const spreadNames = {
+    'three': '闭上眼睛<br>深呼吸三次<br>让直觉选择三张牌',
+    'celtic': '静心冥想<br>感受十张牌的能量<br>完整的命运图景即将展开',
+    'choice': '想象两条路<br>A 与 B<br>塔罗将照亮每条路的尽头',
+    'relationship': '想着那个人<br>感受你们之间的能量线<br>七张牌揭示关系全貌'
+  };
+  document.getElementById('ritual-text').innerHTML = spreadNames[selectedSpread] || spreadNames['three'];
+
+  // Update reading page title and content based on spread
+  updateReadingForSpread(selectedSpread);
+
+  navigateTo('ritual');
+}
+
+// 塔罗牌数据库
+const tarotCards = [
+  { name: '愚人', keyword: '新的开始 · 冒险 · 纯真', meaning: '愚人代表着全新的起点和无限的可能性。放下恐惧，拥抱未知，相信直觉会引导你走向正确的方向。', upright: '新的开始、冒险、纯真、自由', reversed: '鲁莽、轻信、缺乏计划' },
+  { name: '魔术师', keyword: '创造 · 意志力 · 显化', meaning: '魔术师拥有将想法变为现实的能力。你已经具备了所有需要的资源，现在是行动的时候了。', upright: '创造力、意志力、显化、技巧', reversed: '欺骗、操纵、缺乏自信' },
+  { name: '女祭司', keyword: '直觉 · 潜意识 · 内在智慧', meaning: '女祭司邀请你倾听内心的声音。答案不在外界，而在你深处的直觉中。保持静默，让真理浮现。', upright: '直觉、潜意识、内在智慧、神秘', reversed: '忽视直觉、表面化、秘密暴露' },
+  { name: '皇后', keyword: '丰饶 · 母性 · 创造力', meaning: '皇后象征着丰盛与滋养。无论是物质还是情感，你正处于一个收获的时期。享受生活中的美好。', upright: '丰饶、母性、创造力、感官享受', reversed: '依赖、过度保护、创造力受阻' },
+  { name: '皇帝', keyword: '权威 · 结构 · 父性能量', meaning: '皇帝代表着秩序与掌控。现在是建立规则、制定计划的时候。用理性和纪律来达成你的目标。', upright: '权威、结构、父性能量、控制', reversed: '专制、僵化、缺乏自律' },
+  { name: '教皇', keyword: '传统 · 信仰 · 指导', meaning: '教皇代表着传统价值观和精神指引。寻求 mentor 的建议，或者回归你内心深处的信仰体系。', upright: '传统、信仰、指导、教育', reversed: '反叛、非传统、个人信仰' },
+  { name: '恋人', keyword: '爱情 · 选择 · 和谐', meaning: '恋人牌关乎重大的选择和深刻的联结。这可能是一段重要的关系，也可能是你人生中的一个关键决定。', upright: '爱情、选择、和谐、价值观', reversed: '不和谐、错误选择、价值观冲突' },
+  { name: '战车', keyword: '意志力 · 胜利 · 控制', meaning: '战车代表着通过意志力克服挑战。你有能力驾驭对立的力量，朝着目标坚定前行。', upright: '意志力、胜利、控制、决心', reversed: '失控、方向不明、缺乏自律' },
+  { name: '力量', keyword: '勇气 · 耐心 · 内在力量', meaning: '真正的力量不是强制，而是温柔的坚持。用耐心和 compassion 来面对挑战，你会发现内在的勇气。', upright: '勇气、耐心、内在力量、compassion', reversed: '软弱、缺乏自信、冲动' },
+  { name: '隐士', keyword: '内省 · 独处 · 寻求真理', meaning: '隐士邀请你暂时退后，进行深入的自我反思。在独处中，你会找到一直寻找的答案。', upright: '内省、独处、寻求真理、智慧', reversed: '孤独、隔离、拒绝建议' },
+  { name: '命运之轮', keyword: '变化 · 周期 · 命运', meaning: '命运之轮转动，带来不可避免的变化。接受生命的起伏，顺势而为，好运正在靠近。', upright: '变化、周期、命运、转折点', reversed: '抗拒变化、坏运气、循环受阻' },
+  { name: '正义', keyword: '公正 · 平衡 · 因果', meaning: '正义要求你审视自己的行为和决定。因果循环，每一个选择都有其后果。做出公正的判断。', upright: '公正、平衡、因果、诚实', reversed: '不公正、偏见、逃避责任' },
+  { name: '倒吊人', keyword: '牺牲 · 新视角 · 等待', meaning: '倒吊人邀请你换个角度看问题。有时候暂停和牺牲是必要的，从中你会获得全新的领悟。', upright: '牺牲、新视角、等待、放手', reversed: '固执、无效牺牲、抗拒改变' },
+  { name: '死神', keyword: '结束 · 转化 · 新生', meaning: '死神不是终结，而是转化的开始。放下过去，让旧的事物消逝，为新生命腾出空间。', upright: '结束、转化、新生、释放', reversed: '抗拒结束、停滞、恐惧改变' },
+  { name: '节制', keyword: '平衡 · 调和 · 耐心', meaning: '节制教导你寻找 middle path。在对立面之间找到平衡，用耐心和 moderation 来达成和谐。', upright: '平衡、调和、耐心、moderation', reversed: '极端、失衡、过度放纵' },
+  { name: '恶魔', keyword: '束缚 · 物质主义 · 阴影', meaning: '恶魔揭示了你内心的束缚和依赖。这些锁链是自己加上的，你有力量挣脱它们。', upright: '束缚、物质主义、阴影、成瘾', reversed: '释放、打破束缚、重获自由' },
+  { name: '塔', keyword: '突变 · 觉醒 · 破坏', meaning: '塔代表着突如其来的改变。虽然过程可能痛苦，但这是必要的觉醒。旧结构崩塌后，新的基础会更坚固。', upright: '突变、觉醒、破坏、启示', reversed: '避免灾难、渐进改变、内在觉醒' },
+  { name: '星星', keyword: '希望 · 灵感 · 宁静', meaning: '星星带来希望与治愈。在经历风暴后，宁静与灵感重新降临。相信未来，保持 faith。', upright: '希望、灵感、宁静、faith', reversed: '绝望、缺乏信心、灵感枯竭' },
+  { name: '月亮', keyword: '幻觉 · 恐惧 · 潜意识', meaning: '月亮揭示隐藏在表面之下的真相。面对你的恐惧和不安，它们只是幻觉。信任你的直觉，穿越迷雾。', upright: '幻觉、恐惧、潜意识、直觉', reversed: '恐惧消散、真相大白、混乱结束' },
+  { name: '太阳', keyword: '成功 · 喜悦 · 活力', meaning: '太阳带来光明与成功。你的努力得到回报，喜悦和活力充满你的生活。享受这美好的时刻。', upright: '成功、喜悦、活力、自信', reversed: '暂时的阴霾、过度自信、延迟的成功' },
+  { name: '审判', keyword: '重生 · 觉醒 · 评价', meaning: '审判召唤你面对过去，接受评价，然后重生。这是一个觉醒的时刻，过去的经验将成为未来的智慧。', upright: '重生、觉醒、评价、宽恕', reversed: '自我怀疑、拒绝觉醒、逃避评价' },
+  { name: '世界', keyword: '完成 · 成就 · 整合', meaning: '世界代表着一段旅程的完成和成就。你达到了一个重要的里程碑，现在是庆祝和准备新开始的时候。', upright: '完成、成就、整合、圆满', reversed: '未完成的业务、缺乏 closure、延迟' }
+];
+
+// 根据问题生成个性化解读
+function generateReading(spread, question) {
+  // 随机抽取牌
+  const shuffled = [...tarotCards].sort(() => Math.random() - 0.5);
+
+  const spreadConfigs = {
+    'three': {
+      title: '三张牌阵',
+      positions: ['过去', '现在', '未来'],
+      cardCount: 3
+    },
+    'celtic': {
+      title: '凯尔特十字',
+      positions: ['现状', '阻碍', '根基', '过去', '未来', '自我', '环境', '希望', '结果', '指引'],
+      cardCount: 10
+    },
+    'choice': {
+      title: '二选一牌阵',
+      positions: ['现状', 'A路径', 'B路径', 'A结果', 'B结果'],
+      cardCount: 5
+    },
+    'relationship': {
+      title: '关系牌阵',
+      positions: ['你', '对方', '关系', '你的需求', '对方的需求', '共同挑战', '关系潜力'],
+      cardCount: 7
+    }
+  };
+
+  const config = spreadConfigs[spread] || spreadConfigs['three'];
+  const selectedCards = shuffled.slice(0, config.cardCount);
+
+  // 根据问题关键词个性化解读
+  const questionType = analyzeQuestionType(question);
+
+  const sections = selectedCards.map((card, i) => {
+    const pos = config.positions[i] || '指引';
+    const isReversed = Math.random() > 0.7; // 30%概率逆位
+    const position = isReversed ? '逆位' : '正位';
+
+    let interpretation = card.meaning;
+
+    // 根据问题类型调整解读
+    if (questionType === 'love') {
+      interpretation = adaptToLove(card, pos, isReversed);
+    } else if (questionType === 'career') {
+      interpretation = adaptToCareer(card, pos, isReversed);
+    } else if (questionType === 'wealth') {
+      interpretation = adaptToWealth(card, pos, isReversed);
+    } else if (questionType === 'choice') {
+      interpretation = adaptToChoice(card, pos, isReversed);
+    }
+
+    return {
+      title: pos + ' · ' + card.name + ' · ' + position,
+      text: interpretation,
+      cardName: card.name,
+      keyword: card.keyword,
+      isReversed: isReversed
+    };
+  });
+
+  // 添加综合指引
+  sections.push({
+    title: '✦ 综合指引',
+    text: generateSummary(question, selectedCards, questionType),
+    cardName: '',
+    keyword: '',
+    isReversed: false
+  });
+
+  return { title: config.title, positions: config.positions, sections, cards: selectedCards };
+}
+
+function analyzeQuestionType(question) {
+  const q = question.toLowerCase();
+  if (q.includes('感情') || q.includes('爱') || q.includes('他') || q.includes('她') || q.includes('复合') || q.includes('分手') || q.includes('恋爱') || q.includes('桃花')) return 'love';
+  if (q.includes('工作') || q.includes('事业') || q.includes('职业') || q.includes('升职') || q.includes('offer') || q.includes('面试')) return 'career';
+  if (q.includes('钱') || q.includes('财') || q.includes('投资') || q.includes('工资') || q.includes('收入') || q.includes('赚钱')) return 'wealth';
+  if (q.includes('选择') || q.includes('应该') || q.includes('要不要') || q.includes('还是')) return 'choice';
+  return 'general';
+}
+
+function adaptToLove(card, position, isReversed) {
+  const loveMeanings = {
+    '愚人': isReversed ? '在感情中过于天真，可能会因为缺乏经验而受伤。建议更加谨慎。' : '感情即将迎来新的开始，保持开放的心态，勇敢去爱。',
+    '魔术师': isReversed ? '可能在感情中有所隐瞒或操纵。需要更多真诚和透明。' : '你有能力创造理想中的感情。主动表达，积极行动。',
+    '女祭司': isReversed ? '可能忽视了内心的真实感受。不要压抑自己的情感需求。' : '倾听内心的声音，你的直觉会告诉你关于这段感情的真相。',
+    '恋人': isReversed ? '关系中可能存在价值观的冲突，或者面临艰难的选择。' : '这是一段充满爱的关系，或者你即将面临一个重要的感情选择。',
+    '月亮': isReversed ? '迷雾正在消散，真相即将大白。之前的误解和猜疑会消除。' : '感情中存在不确定性和隐藏的恐惧。需要更多沟通来消除误解。',
+    '太阳': isReversed ? '虽然大体向好，但可能有些小挫折。保持乐观，阴霾会过去。' : '感情充满阳光和喜悦。这是一段让你感到温暖和幸福的关系。',
+    '命运之轮': isReversed ? '感情可能陷入停滞，需要主动打破僵局。' : '感情将迎来重要的转折。顺势而为，接受变化带来的机遇。',
+    '塔': isReversed ? '虽然避免了大的冲突，但潜在的问题仍需面对。' : '感情可能经历突然的变故。虽然痛苦，但这是必要的觉醒和成长。'
+  };
+  return loveMeanings[card.name] || card.meaning;
+}
+
+function adaptToCareer(card, position, isReversed) {
+  const careerMeanings = {
+    '魔术师': isReversed ? '可能在工作中缺乏自信或技能不足。需要更多学习和准备。' : '你拥有实现职业目标的所有技能。现在是展示能力的好时机。',
+    '皇帝': isReversed ? '可能过于专制或缺乏领导力。需要更灵活的管理方式。' : '在工作中展现领导力，建立规则和结构，你会获得认可。',
+    '战车': isReversed ? '可能在工作中失去方向或控制。需要重新评估目标和策略。' : '通过决心和意志力克服职场挑战。胜利就在眼前。',
+    '命运之轮': isReversed ? '事业可能遇到瓶颈。保持耐心，等待时机转变。' : '事业将迎来重要的转折点。抓住机遇，顺势而为。',
+    '太阳': isReversed ? '虽然遇到一些小阻碍，但整体趋势向好。坚持就是胜利。' : '事业蒸蒸日上，你的努力得到认可。享受成功的喜悦。',
+    '星星': isReversed ? '可能对职业发展失去信心。重新审视你的目标和梦想。' : '职业发展充满希望。保持 faith，你的梦想正在实现。',
+    '世界': isReversed ? '可能感到事业未达预期。回顾成就，调整方向。' : '一个重要的职业阶段即将完成。庆祝成就，准备新的征程。'
+  };
+  return careerMeanings[card.name] || card.meaning;
+}
+
+function adaptToWealth(card, position, isReversed) {
+  const wealthMeanings = {
+    '魔术师': isReversed ? '可能在财务管理上不够谨慎。避免冲动消费和高风险投资。' : '你有创造财富的能力。善用资源和技能，财运会提升。',
+    '皇后': isReversed ? '可能过度消费或财务依赖他人。需要建立独立的财务规划。' : '财运丰盛，可能会有意外收入。享受物质带来的舒适。',
+    '命运之轮': isReversed ? '财务可能遇到波动。避免冒险投资，保持稳健的理财策略。' : '财运即将转好。把握时机，可能会有意外的财务机遇。',
+    '恶魔': isReversed ? '正在摆脱财务束缚。打破不良的消费习惯，重获财务自由。' : '警惕物质欲望和财务陷阱。审视你的消费习惯，避免过度负债。',
+    '太阳': isReversed ? '虽然有小额支出，但整体财务状况稳定。保持乐观。' : '财运光明，投资回报可观。这是一个收获的时期。',
+    '世界': isReversed ? '财务目标可能延迟实现。调整计划，保持耐心。' : '一个财务周期即将完成。你的理财努力将得到回报。'
+  };
+  return wealthMeanings[card.name] || card.meaning;
+}
+
+function adaptToChoice(card, position, isReversed) {
+  const choiceMeanings = {
+    '恋人': isReversed ? '选择可能受到外界压力影响。回归内心，做出真正符合价值观的决定。' : '这是一个重要的选择时刻。听从内心，选择让你感到和谐的道路。',
+    '正义': isReversed ? '可能在权衡时有所偏颇。确保你的决定是公正和理性的。' : '仔细权衡利弊，做出公正的决定。考虑长期后果而非短期利益。',
+    '命运之轮': isReversed ? '时机可能不太理想。如果感觉被迫选择，不妨再等待。' : '顺应命运的安排，选择那条让你感到自然流动的道路。',
+    '月亮': isReversed ? '迷雾正在散去，选择的真相逐渐清晰。相信你的直觉。' : '选择中存在不确定性。深入探索，不要被表面现象迷惑。',
+    '太阳': isReversed ? '虽然选择让你犹豫，但结果总体向好。勇敢做出决定。' : '选择将带来光明和成功。相信你的判断，大胆前行。',
+    '审判': isReversed ? '可能在逃避重要的决定。面对它，这是成长的必经之路。' : '这是一个觉醒的时刻。过去的经验将指引你做出正确的选择。'
+  };
+  return choiceMeanings[card.name] || card.meaning;
+}
+
+function generateSummary(question, cards, type) {
+  const summaries = {
+    love: '关于你的感情问题，塔罗显示' + (cards.some(c => c.name === '恋人' || c.name === '太阳') ? '积极的信号。' : '需要更多耐心和理解。') + '关键在于真诚的沟通和倾听内心的声音。无论结果如何，这段经历都会让你成长。',
+    career: '关于你的事业问题，塔罗建议你' + (cards.some(c => c.name === '魔术师' || c.name === '战车') ? '积极行动，把握机遇。' : '保持耐心，等待时机成熟。') + '相信自己的能力，同时保持学习和成长的心态。',
+    wealth: '关于你的财务问题，塔罗提示' + (cards.some(c => c.name === '皇后' || c.name === '太阳') ? '财运向好，但需理性规划。' : '需要谨慎理财，避免冲动决策。') + '建立稳健的财务基础，长期收益将超出预期。',
+    choice: '关于你的选择问题，塔罗建议你' + (cards.some(c => c.name === '正义' || c.name === '恋人') ? '深入内心，做出符合价值观的决定。' : '收集更多信息，不要急于下结论。') + '记住，没有绝对正确的选择，只有最适合你的选择。',
+    general: '塔罗为你揭示了问题的多维度视角。保持开放的心态，相信直觉的指引。每一个挑战都是成长的机会，每一次经历都是灵魂的功课。'
+  };
+  return summaries[type] || summaries.general;
+}
+
+function updateReadingForSpread(spread) {
+  const readingTitle = document.querySelector('.reading-title');
+  const readingCards = document.getElementById('reading-cards');
+  const readingContent = document.getElementById('reading-content');
+
+  // 使用当前问题生成个性化解读
+  const question = currentQuestion || '我未来的运势如何？';
+  const data = generateReading(spread, question);
+
+  readingTitle.textContent = data.title;
+
+  // Update cards with actual card info
+  readingCards.innerHTML = '';
+  data.sections.forEach((sec, i) => {
+    if (i >= data.sections.length - 1) return; // Skip summary for cards
+    const pos = data.positions[i] || '指引';
+    const card = data.cards[i];
+    const isRev = sec.isReversed;
+    readingCards.innerHTML += 
+      '<div class="reading-card-item" data-pos="' + pos.toLowerCase() + '">' +
+      '<div class="card-pos">' + pos + '</div>' +
+      '<div class="card-name-display" style="display:none">' + card.name + '</div>' +
+      '<div class="card-rev-display" style="display:none">' + (isRev ? '逆位' : '正位') + '</div>' +
+      '<div style="font-size:11px;color:#666;margin-top:4px;">' + card.name + '</div>' +
+      '<div style="font-size:9px;color:#999;margin-top:2px;">' + (isRev ? '逆位' : '正位') + '</div>' +
+      '</div>';
+  });
+
+  // Update content with personalized readings
+  readingContent.innerHTML = '';
+  data.sections.forEach((sec, i) => {
+    const isSummary = i === data.sections.length - 1;
+    readingContent.innerHTML += 
+      '<div class="reading-section" id="sec-' + i + '">' +
+      '<h3>' + sec.title + '</h3>' +
+      '<p>' + sec.text + '</p>' +
+      '</div>' +
+      (i < data.sections.length - 1 ? '<div class="reading-divider"></div>' : '');
+  });
+}
+
+  const data = spreadData[spread] || spreadData['three'];
+  readingTitle.textContent = data.title;
+
+  // Update cards
+  readingCards.innerHTML = '';
+  data.positions.forEach(pos => {
+    readingCards.innerHTML += '<div class="reading-card-item" data-pos="' + pos.toLowerCase() + '"><div class="card-pos">' + pos + '</div></div>';
+  });
+
+  // Update content
+  readingContent.innerHTML = '';
+  data.sections.forEach((sec, i) => {
+    readingContent.innerHTML += 
+      '<div class="reading-section" id="sec-' + i + '"><h3>' + sec.title + '</h3><p>' + sec.text + '</p></div>' +
+      (i < data.sections.length - 1 ? '<div class="reading-divider"></div>' : '');
+  });
+}
+
+// ===== 更新导航：发现按钮改为自由发问 =====
+// Override the original navigateTo to handle new pages
+
+
+// ===== 占星专区 =====
+function calculateSynastry() {
+  const date1 = document.getElementById('synastry-date-1').value;
+  const time1 = document.getElementById('synastry-time-1').value;
+  const date2 = document.getElementById('synastry-date-2').value;
+  const time2 = document.getElementById('synastry-time-2').value;
+
+  if (!date1 || !date2) {
+    showToast('请填写双方出生日期');
+    return;
+  }
+
+  // 计算双方星座
+  function getZodiac(dateStr) {
+    const d = new Date(dateStr);
+    const m = d.getMonth() + 1;
+    const day = d.getDate();
+    const signs = ['摩羯座','水瓶座','双鱼座','白羊座','金牛座','双子座','巨蟹座','狮子座','处女座','天秤座','天蝎座','射手座','摩羯座'];
+    const cutoffs = [20, 19, 21, 20, 21, 21, 23, 23, 23, 23, 22, 22];
+    return signs[m - (day < cutoffs[m-1] ? 1 : 0)];
+  }
+
+  const sign1 = getZodiac(date1);
+  const sign2 = getZodiac(date2);
+
+  showToast('正在计算合盘...');
+
+  setTimeout(() => {
+    // 基于星座计算匹配度
+    const compatibilityMatrix = {
+      '白羊座': {'白羊座':75,'金牛座':50,'双子座':85,'巨蟹座':45,'狮子座':95,'处女座':55,'天秤座':80,'天蝎座':60,'射手座':90,'摩羯座':40,'水瓶座':85,'双鱼座':50},
+      '金牛座': {'白羊座':50,'金牛座':80,'双子座':55,'巨蟹座':90,'狮子座':50,'处女座':95,'天秤座':60,'天蝎座':85,'射手座':45,'摩羯座':90,'水瓶座':50,'双鱼座':85},
+      '双子座': {'白羊座':85,'金牛座':55,'双子座':75,'巨蟹座':50,'狮子座':85,'处女座':60,'天秤座':90,'天蝎座':50,'射手座':95,'摩羯座':45,'水瓶座':90,'双鱼座':55},
+      '巨蟹座': {'白羊座':45,'金牛座':90,'双子座':50,'巨蟹座':80,'狮子座':55,'处女座':85,'天秤座':50,'天蝎座':95,'射手座':45,'摩羯座':85,'水瓶座':45,'双鱼座':90},
+      '狮子座': {'白羊座':95,'金牛座':50,'双子座':85,'巨蟹座':55,'狮子座':80,'处女座':50,'天秤座':85,'天蝎座':60,'射手座':90,'摩羯座':50,'水瓶座':80,'双鱼座':55},
+      '处女座': {'白羊座':55,'金牛座':95,'双子座':60,'巨蟹座':85,'狮子座':50,'处女座':75,'天秤座':55,'天蝎座':85,'射手座':50,'摩羯座':90,'水瓶座':55,'双鱼座':80},
+      '天秤座': {'白羊座':80,'金牛座':60,'双子座':90,'巨蟹座':50,'狮子座':85,'处女座':55,'天秤座':75,'天蝎座':55,'射手座':85,'摩羯座':50,'水瓶座':95,'双鱼座':60},
+      '天蝎座': {'白羊座':60,'金牛座':85,'双子座':50,'巨蟹座':95,'狮子座':60,'处女座':85,'天秤座':55,'天蝎座':80,'射手座':50,'摩羯座':85,'水瓶座':55,'双鱼座':90},
+      '射手座': {'白羊座':90,'金牛座':45,'双子座':95,'巨蟹座':45,'狮子座':90,'处女座':50,'天秤座':85,'天蝎座':50,'射手座':75,'摩羯座':55,'水瓶座':90,'双鱼座':50},
+      '摩羯座': {'白羊座':40,'金牛座':90,'双子座':45,'巨蟹座':85,'狮子座':50,'处女座':90,'天秤座':50,'天蝎座':85,'射手座':55,'摩羯座':80,'水瓶座':50,'双鱼座':85},
+      '水瓶座': {'白羊座':85,'金牛座':50,'双子座':90,'巨蟹座':45,'狮子座':80,'处女座':55,'天秤座':95,'天蝎座':55,'射手座':90,'摩羯座':50,'水瓶座':75,'双鱼座':60},
+      '双鱼座': {'白羊座':50,'金牛座':85,'双子座':55,'巨蟹座':90,'狮子座':55,'处女座':80,'天秤座':60,'天蝎座':90,'射手座':50,'摩羯座':85,'水瓶座':60,'双鱼座':75}
+    };
+
+    const baseScore = compatibilityMatrix[sign1] && compatibilityMatrix[sign1][sign2] ? compatibilityMatrix[sign1][sign2] : 70;
+    const score = baseScore + Math.floor(Math.random() * 10) - 5;
+
+    // 生成分析报告
+    const analyses = [
+      '你们的星座组合充满互补性。一方的热情与另一方的沉稳形成了完美的平衡。',
+      '这段关系需要双方更多的理解与包容。不同的处事方式可能带来摩擦，但也是成长的机会。',
+      '你们的能量频率高度契合，容易产生深刻的情感共鸣。这是一段充满潜力的关系。',
+      '虽然星座特质有所不同，但正是这种差异让关系更加丰富多彩。',
+      '你们在核心价值观上高度一致，这是关系稳定的坚实基础。'
+    ];
+    const analysis = analyses[Math.floor(Math.random() * analyses.length)];
+
+    document.getElementById('synastry-score').textContent = score;
+    document.getElementById('synastry-result').style.display = 'block';
+
+    // 更新结果显示，添加星座信息和分析
+    const resultDiv = document.getElementById('synastry-result');
+    resultDiv.innerHTML = 
+      '<div style="font-size:12px;color:#888;letter-spacing:2px;margin-bottom:16px;">' + sign1 + ' × ' + sign2 + '</div>' +
+      '<div class="synastry-score">' + score + '</div>' +
+      '<div class="synastry-score-label">匹配度</div>' +
+      '<div style="font-size:13px;line-height:1.8;color:#888;letter-spacing:1px;margin-bottom:24px;padding:0 8px;">' + analysis + '</div>' +
+      '<div class="synastry-aspects">' +
+      '<div class="synastry-aspect"><span>情感</span><div class="synastry-aspect-bar"><div class="synastry-aspect-fill" style="width:0%"></div></div><span>' + (Math.min(100, score + Math.floor(Math.random()*15-5))) + '%</span></div>' +
+      '<div class="synastry-aspect"><span>沟通</span><div class="synastry-aspect-bar"><div class="synastry-aspect-fill" style="width:0%"></div></div><span>' + (Math.min(100, score + Math.floor(Math.random()*15-5))) + '%</span></div>' +
+      '<div class="synastry-aspect"><span>价值观</span><div class="synastry-aspect-bar"><div class="synastry-aspect-fill" style="width:0%"></div></div><span>' + (Math.min(100, score + Math.floor(Math.random()*15-5))) + '%</span></div>' +
+      '<div class="synastry-aspect"><span>激情</span><div class="synastry-aspect-bar"><div class="synastry-aspect-fill" style="width:0%"></div></div><span>' + (Math.min(100, score + Math.floor(Math.random()*15-5))) + '%</span></div>' +
+      '</div>';
+
+    // Animate bars
+    setTimeout(() => {
+      document.querySelectorAll('.synastry-aspect-fill').forEach((bar, i) => {
+        const spans = resultDiv.querySelectorAll('.synastry-aspect span:last-child');
+        const pct = spans[i] ? parseInt(spans[i].textContent) : 80;
+        bar.style.width = pct + '%';
+      });
+    }, 300);
+
+    window.scrollTo(0, document.body.scrollHeight);
+  }, 1500);
+}
+
+function switchHoroscope(type) {
+  document.querySelectorAll('.horoscope-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+
+  const horoscopeData = {
+    daily: {
+      overall: '今天的你情绪敏感但直觉敏锐。月亮的能量让你更容易感知他人的情绪变化，这是处理人际关系的好时机。注意不要被负面情绪影响判断。',
+      love: '单身的巨蟹今天可能会遇到让你心动的人，但不要急于表白。有伴侣的你们适合深入交流，分享内心真实的感受。',
+      career: '工作中你的细心和责任感会得到认可。适合处理需要耐心和专注的任务。团队合作中你的协调能力将发挥重要作用。',
+      wealth: '财运平稳，适合制定理财计划。避免冲动消费，尤其是情绪化的购物行为。长期投资比短期投机更适合今天的能量。',
+      health: '注意胃部和情绪的关联。压力可能会影响消化系统。建议通过冥想、瑜伽或泡澡来放松身心。保持规律作息。'
+    },
+    weekly: {
+      overall: '本周整体运势呈上升趋势。周初可能遇到一些小挑战，但周中后贵人运显现，适合推进重要计划。周末适合放松身心，整理思绪。',
+      love: '本周感情运势起伏较大。周初可能有误会需要澄清，周中适合约会和表达心意，周末则是加深感情的好时机。',
+      career: '工作上有新的合作机会出现。周中可能收到重要的反馈或评价，利用这个时机展示你的能力。注意与上级的沟通方式。',
+      wealth: '财务方面需要谨慎。周初避免大额支出，周中可能有意外收入，周末适合规划下月的预算。投资需理性分析。',
+      health: '本周注意劳逸结合。工作压力可能导致睡眠质量下降，建议在周中安排一次运动或按摩来放松身心。'
+    },
+    monthly: {
+      overall: '本月是转折之月。上旬需要处理遗留问题，中旬迎来新机遇，下旬适合巩固成果。注意月中的一次重要对话，可能改变你对某件事的看法。',
+      love: '本月感情生活丰富多彩。上旬可能面临选择，中旬有新的桃花机会，下旬适合确定关系或加深承诺。单身者月中桃花运最旺。',
+      career: '事业发展进入关键期。上旬收尾旧项目，中旬启动新计划，下旬收获成果。月中的一次会议或谈判可能带来突破性进展。',
+      wealth: '财运整体向好。上旬注意控制支出，中旬投资回报显现，下旬适合进行长期理财规划。月中可能有一笔意外之财。',
+      health: '本月健康状况稳定，但要注意情绪管理。上旬避免过度劳累，中旬适合开始新的健康计划，下旬注意换季保养。'
+    }
+  };
+
+  const data = horoscopeData[type] || horoscopeData.daily;
+  const sections = document.querySelectorAll('.horoscope-section .horoscope-section-text');
+  if (sections.length >= 5) {
+    sections[0].textContent = data.overall;
+    sections[1].textContent = data.love;
+    sections[2].textContent = data.career;
+    sections[3].textContent = data.wealth;
+    sections[4].textContent = data.health;
+  }
+}
+
+function searchKnowledge() {
+  const query = document.getElementById('knowledge-search').value.toLowerCase().trim();
+  const items = document.querySelectorAll('.knowledge-item');
+  const categories = document.querySelectorAll('.knowledge-category');
+
+  if (!query) {
+    items.forEach(item => item.style.display = 'block');
+    categories.forEach(cat => cat.style.display = 'block');
+    return;
+  }
+
+  items.forEach(item => {
+    const text = item.textContent.toLowerCase();
+    item.style.display = text.includes(query) ? 'block' : 'none';
+  });
+
+  // 隐藏没有匹配项的分类标题
+  categories.forEach(cat => {
+    const visibleItems = cat.querySelectorAll('.knowledge-item[style*="block"], .knowledge-item:not([style*="none"])');
+    cat.style.display = visibleItems.length > 0 ? 'block' : 'none';
+  });
+}
+
+function showKnowledgeDetail(type) {
+  const details = {
+    sun: {
+      title: '☉ 太阳星座',
+      content: '太阳星座是你出生时太阳所在的星座位置。它代表你的核心人格、生命目标和外在表现。\n\n太阳星座影响你的基本性格特质、自我认同和人生方向。它是你星盘中最耀眼的部分，决定了你「是谁」以及你想要成为什么样的人。',
+      keywords: '核心人格 · 自我认同 · 生命目标 · 外在表现'
+    },
+    moon: {
+      title: '☽ 月亮星座',
+      content: '月亮星座反映你的情感需求、内在感受和潜意识反应。\n\n它影响你的情绪模式、安全感和本能反应。月亮星座揭示了你最真实、最脆弱的一面，也是你在亲密关系中展现自我的方式。',
+      keywords: '情感需求 · 安全感 · 潜意识 · 情绪模式'
+    },
+    rising: {
+      title: '↑ 上升星座',
+      content: '上升星座是你出生时东方地平线上升起的星座。\n\n它代表你给他人的第一印象、外在形象和面对世界的方式。上升星座影响你的外貌特征和行为风格，是你与世界互动的面具。',
+      keywords: '外在形象 · 第一印象 · 行为风格 · 人生起点'
+    },
+    mercury: {
+      title: '☿ 水星',
+      content: '水星掌管思维、沟通和学习方式。\n\n水星星座影响你的表达风格、理解能力和信息处理方式。它决定了你如何思考、说话和写作，是你与外界交换信息的桥梁。',
+      keywords: '思维 · 沟通 · 学习 · 表达'
+    },
+    venus: {
+      title: '♀ 金星',
+      content: '金星代表爱情、审美和价值观。\n\n金星星座影响你的感情模式、吸引力类型和审美偏好。它揭示了你在亲密关系中的需求和表达方式，以及你对美的感知。',
+      keywords: '爱情 · 审美 · 价值观 · 吸引力'
+    },
+    mars: {
+      title: '♂ 火星',
+      content: '火星象征行动力、欲望和冲突。\n\n火星星座影响你的动力来源、竞争方式和性吸引力。它展示了你的勇气、冲动和战斗风格，是你追求目标的驱动力。',
+      keywords: '行动力 · 欲望 · 冲突 · 驱动力'
+    },
+    jupiter: {
+      title: '♃ 木星',
+      content: '木星代表扩张、幸运和成长。\n\n木星星座影响你的机遇类型、人生哲学和信仰体系。它揭示了你在哪些方面容易获得成功和好运，是你生命中的「幸运星」。',
+      keywords: '扩张 · 幸运 · 成长 · 机遇'
+    },
+    saturn: {
+      title: '♄ 土星',
+      content: '土星象征限制、责任和成熟。\n\n土星星座影响你的挑战领域、人生功课和成长路径。它代表你需要通过努力才能获得的成就，是你生命中的「严师」。',
+      keywords: '限制 · 责任 · 成熟 · 人生功课'
+    }
+  };
+
+  const detail = details[type];
+  if (detail) {
+    // 创建详情弹窗
+    let modal = document.getElementById('knowledge-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'knowledge-modal';
+      modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;transition:opacity 0.3s;';
+      modal.innerHTML = '<div style="background:#111;border:1px solid #222;border-radius:20px;padding:32px 24px;max-width:400px;width:100%;max-height:80vh;overflow-y:auto;position:relative;"><button onclick="closeKnowledgeModal()" style="position:absolute;top:16px;right:16px;background:none;border:none;color:#888;font-size:20px;cursor:pointer;">✕</button><div id="knowledge-modal-content"></div></div>';
+      document.body.appendChild(modal);
+    }
+    document.getElementById('knowledge-modal-content').innerHTML = 
+      '<div style="font-size:18px;letter-spacing:4px;color:#f0f0f0;margin-bottom:12px;">' + detail.title + '</div>' +
+      '<div style="font-size:11px;color:#d4af37;letter-spacing:2px;margin-bottom:20px;">' + detail.keywords + '</div>' +
+      '<div style="font-size:14px;line-height:2;color:#888;letter-spacing:1px;white-space:pre-line;">' + detail.content + '</div>';
+    modal.style.opacity = '1';
+    modal.style.display = 'flex';
+  } else {
+    showToast('知识详情加载中...');
+  }
+}
+
+function closeKnowledgeModal() {
+  const modal = document.getElementById('knowledge-modal');
+  if (modal) {
+    modal.style.opacity = '0';
+    setTimeout(() => { modal.style.display = 'none'; }, 300);
+  }
+}
+
+// ===== 用户中心 =====
+let countdown = 0;
+function sendVerifyCode() {
+  const phone = document.getElementById('login-phone').value;
+  if (!phone || phone.length !== 11) {
+    showToast('请输入正确的手机号');
+    return;
+  }
+
+  const btn = document.getElementById('send-code-btn');
+  countdown = 60;
+  btn.disabled = true;
+  btn.textContent = countdown + 's';
+
+  showToast('验证码已发送');
+
+  const timer = setInterval(() => {
+    countdown--;
+    btn.textContent = countdown + 's';
+    if (countdown <= 0) {
+      clearInterval(timer);
+      btn.disabled = false;
+      btn.textContent = '获取验证码';
+    }
+  }, 1000);
+}
+
+function doLogin() {
+  const phone = document.getElementById('login-phone').value;
+  const code = document.getElementById('login-code').value;
+
+  if (!phone || phone.length !== 11) {
+    showToast('请输入正确的手机号');
+    return;
+  }
+  if (!code || code.length !== 6) {
+    showToast('请输入6位验证码');
+    return;
+  }
+
+  // 模拟登录成功，存储用户信息
+  const userInfo = {
+    phone: phone,
+    name: '神秘占卜师',
+    level: 'LV.3 星月行者',
+    avatar: '🌙',
+    divinationCount: 28,
+    checkInDays: 7,
+    diaryCount: 12,
+    balance: 128.50,
+    freeCharges: { used: 2, total: 3 },
+    isVip: false,
+    joinDate: new Date().toISOString().slice(0,10)
+  };
+  localStorage.setItem('xuanji_user', JSON.stringify(userInfo));
+
+  showToast('登录成功');
+  updateProfileDisplay();
+  setTimeout(() => {
+    navigateTo('profile');
+  }, 1000);
+}
+
+// 更新用户中心显示
+function updateProfileDisplay() {
+  const userStr = localStorage.getItem('xuanji_user');
+  if (!userStr) return;
+  const user = JSON.parse(userStr);
+
+  // 更新头像和名称
+  const avatarEl = document.querySelector('.profile-avatar');
+  const nameEl = document.querySelector('.profile-name');
+  const levelEl = document.querySelector('.profile-level');
+  if (avatarEl) avatarEl.textContent = user.avatar;
+  if (nameEl) nameEl.textContent = user.name;
+  if (levelEl) levelEl.textContent = user.level;
+
+  // 更新统计数据
+  const statValues = document.querySelectorAll('.stat-value');
+  if (statValues.length >= 3) {
+    statValues[0].textContent = user.divinationCount;
+    statValues[1].textContent = user.checkInDays;
+    statValues[2].textContent = user.diaryCount;
+  }
+
+  // 更新余额
+  const balanceEl = document.querySelector('.free-charges .free-charges-count');
+  if (balanceEl && balanceEl.textContent.includes('¥')) {
+    balanceEl.innerHTML = '¥' + user.balance.toFixed(2) + ' ›';
+  }
+}
+
+// 页面加载时检查登录状态
+function checkLoginStatus() {
+  const userStr = localStorage.getItem('xuanji_user');
+  if (userStr) {
+    updateProfileDisplay();
+  }
+  // 更新免费次数显示
+  updateFreeChargesDisplay();
+}
+
+// 退出登录
+function logout() {
+  localStorage.removeItem('xuanji_user');
+  showToast('已退出登录');
+  setTimeout(() => navigateTo('home'), 1000);
+}
+
+function wechatLogin() {
+  showToast('微信登录开发中');
+}
+
+function switchOrderTab(type) {
+  document.querySelectorAll('.orders-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+
+  const allOrders = document.querySelectorAll('.order-item');
+  allOrders.forEach(order => {
+    const status = order.querySelector('.order-status');
+    if (type === 'all') {
+      order.style.display = 'block';
+    } else if (type === 'paid') {
+      order.style.display = status.classList.contains('paid') ? 'block' : 'none';
+    } else if (type === 'pending') {
+      order.style.display = status.classList.contains('pending') ? 'block' : 'none';
+    }
+  });
+}
+
+function viewOrderDetail(orderId) {
+  showToast('订单详情查看中...');
+}
+
+function payOrder(orderId) {
+  showToast('正在跳转支付...');
+  setTimeout(() => {
+    showToast('支付成功');
+    // 更新订单状态
+    const pendingOrder = document.querySelector('.order-status.pending');
+    if (pendingOrder) {
+      pendingOrder.classList.remove('pending');
+      pendingOrder.classList.add('paid');
+      pendingOrder.textContent = '已完成';
+    }
+  }, 1500);
+}
+
+let selectedRechargeAmount = 30;
+function useCoupon(couponId) {
+  showToast('优惠券已应用到账户');
+}
+
+function selectRecharge(el, amount) {
+  selectedRechargeAmount = amount;
+  document.querySelectorAll('.recharge-option').forEach(opt => opt.classList.remove('selected'));
+  el.classList.add('selected');
+
+  // 更新自定义金额输入框
+  const customInput = document.querySelector('.pay-card input[type="number"]');
+  if (customInput) customInput.value = amount;
+}
+
+// 充值处理
+function processRecharge() {
+  const userStr = localStorage.getItem('xuanji_user');
+  if (!userStr) {
+    showToast('请先登录');
+    navigateTo('login');
+    return;
+  }
+
+  const user = JSON.parse(userStr);
+  const bonusMap = {30: 3, 50: 8, 100: 20, 200: 50, 500: 150, 1000: 400};
+  const bonus = bonusMap[selectedRechargeAmount] || 0;
+  const total = selectedRechargeAmount + bonus;
+
+  showToast('正在处理支付...');
+
+  setTimeout(() => {
+    user.balance += total;
+    localStorage.setItem('xuanji_user', JSON.stringify(user));
+    showToast('充值成功！到账 ¥' + total);
+    updateProfileDisplay();
+    setTimeout(() => navigateTo('balance'), 1500);
+  }, 2000);
+}
+
+// ===== 更新首页星盘入口 =====
+// Update the big-card onclick for astro to go to astro-menu instead
+
+</script>
+
+</body>
+</html>
